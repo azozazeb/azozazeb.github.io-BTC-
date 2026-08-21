@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سعر البتكوين — مباشر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#150F1A; --panel:#1E1723; --panel-2:#241C2B; --line:#332941;
+    --brass:#D6A93B; --mint:#5FD3A2; --rose:#E8637A;
+    --paper:#EDE7F0; --muted:#9B8FA6; --tint:rgba(214,169,59,.09);
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#FBF8FC; --panel:#FFFFFF; --panel-2:#FFFFFF; --line:#E8DFEE;
+      --brass:#9A7616; --mint:#0F9D6B; --rose:#CE3355;
+      --paper:#241C2B; --muted:#6E6379; --tint:rgba(154,118,22,.07);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:var(--bg); color:var(--paper);
+    font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+  }
+  .wrap{height:100%;display:flex;flex-direction:column;padding:14px 16px;gap:10px}
+
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .pair{display:flex;align-items:center;gap:8px;min-width:0}
+  .coin{width:26px;height:26px;border-radius:50%;background:var(--brass);color:var(--bg);
+    font-family:"JetBrains Mono",monospace;font-weight:800;display:grid;place-items:center;font-size:15px;flex:none}
+  .pair b{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:12.5px;letter-spacing:.04em}
+  .status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);white-space:nowrap}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex:none}
+  .dot.on{background:var(--mint);animation:pulse 2.2s infinite}
+  .dot.warn{background:var(--brass)} .dot.off{background:var(--rose)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(95,211,162,.55)}70%{box-shadow:0 0 0 7px rgba(95,211,162,0)}100%{box-shadow:0 0 0 0 rgba(95,211,162,0)}}
+
+  .price{font-family:"JetBrains Mono",monospace;font-weight:800;
+    font-size:clamp(2rem,8vw,3.1rem);line-height:1;letter-spacing:-.03em;
+    direction:ltr;display:flex;align-items:baseline;gap:.14em;transition:color .5s ease}
+  .price .cur{font-size:.3em;font-weight:500;color:var(--muted);letter-spacing:0}
+  .price.up{color:var(--mint)} .price.down{color:var(--rose)}
+
+  .sub{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:-2px}
+  .sar{font-family:"JetBrains Mono",monospace;font-size:.95rem;font-weight:500;direction:ltr;color:var(--brass)}
+  .sar em{font-style:normal;font-family:"IBM Plex Sans Arabic";font-size:.72rem;color:var(--muted);margin-inline-start:5px}
+  .chg{font-family:"JetBrains Mono",monospace;font-size:.82rem;font-weight:700;direction:ltr;padding:3px 8px;border-radius:7px}
+  .chg.up{color:var(--mint);background:rgba(95,211,162,.12)}
+  .chg.down{color:var(--rose);background:rgba(232,99,122,.12)}
+
+  .chart{direction:ltr;position:relative;flex:none}
+  .chart svg{display:block;width:100%;height:64px}
+  .chart span{position:absolute;inset-inline-start:0;font-family:"JetBrains Mono",monospace;font-size:10px;color:var(--muted)}
+  .chart .hi{top:0} .chart .lo{bottom:0}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
+  .stat dt{font-size:10px;color:var(--muted);margin:0 0 2px;white-space:nowrap}
+  .stat dd{margin:0;font-family:"JetBrains Mono",monospace;font-size:.8rem;font-weight:500;direction:ltr;text-align:start;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .tape{flex:1;min-height:0;display:flex;flex-direction:column;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .tape h2{margin:0;padding:8px 11px;font-size:11px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
+  #tape{margin:0;padding:0;list-style:none;overflow:hidden;flex:1}
+  #tape li{display:grid;grid-template-columns:1fr 1fr 62px;gap:8px;align-items:center;
+    padding:5px 11px;font-family:"JetBrains Mono",monospace;font-size:11.5px;direction:ltr;
+    animation:print .45s ease-out}
+  #tape li span:last-child{text-align:right;color:var(--muted)}
+  #tape li.buy .p{color:var(--mint)} #tape li.sell .p{color:var(--rose)}
+  #tape li .p::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;
+    background:currentColor;margin-inline-end:6px;vertical-align:middle}
+  #tape .q{opacity:.7}
+  @keyframes print{from{opacity:0;transform:translateY(-6px);background:var(--tint)}to{opacity:1;transform:none;background:transparent}}
+  .empty{padding:14px 11px;color:var(--muted);font-size:11.5px;text-align:center}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-height:380px){.chart,.tape{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="pair"><div class="coin">₿</div><b>BTC / USDT</b></div>
+    <div class="status"><i class="dot" id="dot"></i><span id="statusText">جارٍ الاتصال…</span></div>
+  </div>
+
+  <div class="price" id="price" dir="ltr">—<span class="cur">USD</span></div>
+
+  <div class="sub">
+    <div class="sar" id="sar">—<em>ريال</em></div>
+    <div class="chg" id="chg">—</div>
+  </div>
+
+  <div class="chart">
+    <svg id="chart" viewBox="0 0 600 64" preserveAspectRatio="none" aria-label="حركة السعر خلال ٢٤ ساعة">
+      <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="currentColor" stop-opacity=".24"/>
+        <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
+      </linearGradient></defs>
+      <g style="color:var(--brass)">
+        <path id="area" fill="url(#fill)"></path>
+        <path id="line" fill="none" stroke="currentColor" stroke-width="1.5"
+              vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>
+      </g>
+    </svg>
+    <span class="hi" id="edgeHi"></span>
+    <span class="lo" id="edgeLo"></span>
+  </div>
+
+  <dl class="stats">
+    <div class="stat"><dt>أعلى ٢٤س</dt><dd id="high">—</dd></div>
+    <div class="stat"><dt>أدنى ٢٤س</dt><dd id="low">—</dd></div>
+    <div class="stat"><dt>الكمية</dt><dd id="vol">—</dd></div>
+  </dl>
+
+  <section class="tape">
+    <h2>الصفقات المنفّذة الآن</h2>
+    <ul id="tape"></ul>
+    <div class="empty" id="tapeEmpty">في انتظار أول صفقة…</div>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var S={last:null,prev:null,sar:3.75,mode:"boot",alive:false};
+  function el(id){return document.getElementById(id);}
+  var priceEl=el("price"),sarEl=el("sar"),chgEl=el("chg"),
+      highEl=el("high"),lowEl=el("low"),volEl=el("vol"),
+      dot=el("dot"),statusText=el("statusText"),tape=el("tape"),tapeEmpty=el("tapeEmpty");
+
+  var n2=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  var n0=new Intl.NumberFormat("en-US",{maximumFractionDigits:0});
+  var n4=new Intl.NumberFormat("en-US",{minimumFractionDigits:4,maximumFractionDigits:4});
+
+  function setStatus(k,t){dot.className="dot "+k;statusText.textContent=t;}
+
+  function render(){
+    if(S.last==null)return;
+    priceEl.innerHTML=n2.format(S.last)+'<span class="cur">USD</span>';
+    if(S.prev!=null&&S.last!==S.prev){
+      priceEl.classList.remove("up","down");void priceEl.offsetWidth;
+      priceEl.classList.add(S.last>S.prev?"up":"down");
+      setTimeout(function(){priceEl.classList.remove("up","down");},700);
+    }
+    sarEl.innerHTML=n0.format(S.last*S.sar)+"<em>ريال</em>";
+  }
+
+  function renderStats(d){
+    var p=parseFloat(d.pct);
+    if(!isNaN(p)){chgEl.textContent=(p>=0?"+":"")+p.toFixed(2)+"%";chgEl.className="chg "+(p>=0?"up":"down");}
+    if(d.high)highEl.textContent="$"+n0.format(d.high);
+    if(d.low)lowEl.textContent="$"+n0.format(d.low);
+    volEl.textContent=d.vol!=null?n0.format(d.vol)+" BTC":"—";
+  }
+
+  function print(price,qty,isSell,ts){
+    tapeEmpty.style.display="none";
+    var li=document.createElement("li");
+    li.className=isSell?"sell":"buy";
+    var t=new Date(ts);
+    var s=String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0")+":"+String(t.getSeconds()).padStart(2,"0");
+    li.innerHTML='<span class="p">'+n2.format(price)+'</span><span class="q">'+n4.format(qty)+'</span><span>'+s+'</span>';
+    tape.insertBefore(li,tape.firstChild);
+    while(tape.children.length>7)tape.removeChild(tape.lastChild);
+  }
+
+  function drawChart(v){
+    if(!v||v.length<2)return;
+    var W=600,H=64,pad=4;
+    var mn=Math.min.apply(null,v),mx=Math.max.apply(null,v),sp=(mx-mn)||1;
+    var d=v.map(function(x,i){
+      var px=(i/(v.length-1))*W, py=pad+(1-((x-mn)/sp))*(H-pad*2);
+      return (i?"L":"M")+px.toFixed(1)+" "+py.toFixed(1);
+    }).join(" ");
+    el("line").setAttribute("d",d);
+    el("area").setAttribute("d",d+" L"+W+" "+H+" L0 "+H+" Z");
+    el("edgeHi").textContent="$"+n0.format(mx);
+    el("edgeLo").textContent="$"+n0.format(mn);
+  }
+
+  function loadChart(){
+    fetch("https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=96")
+      .then(function(r){if(!r.ok)throw 0;return r.json();})
+      .then(function(k){drawChart(k.map(function(c){return parseFloat(c[4]);}));})
+      .catch(function(){
+        fetch("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1")
+          .then(function(r){return r.json();})
+          .then(function(j){drawChart(j.prices.map(function(p){return p[1];}));})
+          .catch(function(){});
+      });
+  }
+
+  function loadSar(){
+    fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,sar")
+      .then(function(r){return r.json();})
+      .then(function(j){var b=j.bitcoin;if(b&&b.usd&&b.sar){S.sar=b.sar/b.usd;render();}})
+      .catch(function(){});
+  }
+
+  var ws=null;
+  function connect(){
+    try{ws=new WebSocket("wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/btcusdt@aggTrade");}
+    catch(e){return fallback();}
+    ws.onopen=function(){S.mode="live";setStatus("on","مباشر");};
+    ws.onmessage=function(ev){
+      S.alive=true;
+      var m;try{m=JSON.parse(ev.data);}catch(e){return;}
+      var d=m.data;if(!d)return;
+      if(m.stream.indexOf("@ticker")>-1){
+        S.prev=S.last;S.last=parseFloat(d.c);render();
+        renderStats({pct:d.P,high:parseFloat(d.h),low:parseFloat(d.l),vol:parseFloat(d.v)});
+      }else{
+        S.prev=S.last;S.last=parseFloat(d.p);render();
+        print(parseFloat(d.p),parseFloat(d.q),d.m===true,d.T);
+      }
+    };
+    ws.onerror=function(){fallback();};
+    ws.onclose=function(){if(S.mode==="live"){setStatus("warn","إعادة اتصال…");setTimeout(connect,3000);}};
+  }
+
+  function fallback(){
+    if(S.mode==="rest")return;
+    S.mode="rest";
+    if(ws){try{ws.close();}catch(e){}}
+    setStatus("warn","تحديث كل ٢٠ث");
+    tapeEmpty.textContent="الشريط الحي غير متاح في الوضع الاحتياطي.";
+    poll();setInterval(poll,20000);
+  }
+
+  function poll(){
+    fetch("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin")
+      .then(function(r){if(!r.ok)throw 0;return r.json();})
+      .then(function(a){
+        var c=a[0];if(!c)throw 0;
+        S.prev=S.last;S.last=c.current_price;render();
+        renderStats({pct:c.price_change_percentage_24h,high:c.high_24h,low:c.low_24h,vol:null});
+      })
+      .catch(function(){setStatus("off","تعذّر جلب السعر");});
+  }
+
+  setStatus("warn","جارٍ الاتصال…");
+  connect();loadChart();loadSar();
+  setTimeout(function(){if(!S.alive)fallback();},8000);
+  setInterval(loadChart,300000);
+  setInterval(loadSar,600000);
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden&&S.mode==="live"&&ws&&ws.readyState>1)connect();
+  });
+})();
+</script>
+</body>
+</html>
