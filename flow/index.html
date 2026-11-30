@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>تدفّق</title>
-<meta name="description" content="إدارة التدفقات المالية بين الحسابات اليومية والأسبوعية والإجمالية والالتزامات">
+<meta name="description" content="إدارة التدفق اليومي والأسبوعي للمصروف">
 <meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1211" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -53,6 +53,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;letter-spacing:0}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.6;overflow-x:hidden;min-height:100dvh}
 button,input,select{font:inherit;color:inherit}
@@ -73,7 +74,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .net-sub{flex-basis:100%;font-size:.78rem;color:var(--muted);line-height:1.4}
 .icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
 .icon-btn:active{transform:scale(.96)}
-.accts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.accts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .acct{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 8px 7px;min-width:0}
 .a-top{display:flex;flex-direction:column;line-height:1.25;min-width:0}
 .a-top span{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -141,7 +142,7 @@ main{max-width:760px;margin-inline:auto;padding:12px 16px calc(110px + env(safe-
 .tx-group h3{font-size:.8rem;color:var(--muted);font-weight:600;margin:12px 4px 6px}
 .tx{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;min-height:56px}
 .tx-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;font-weight:700}
-.tx-ic.expense{background:var(--bad-soft);color:var(--bad)} .tx-ic.income{background:var(--good-soft);color:var(--good)} .tx-ic.transfer{background:var(--accent-soft);color:var(--accent)}
+.tx-ic.expense{background:var(--bad-soft);color:var(--bad)} .tx-ic.transfer{background:var(--accent-soft);color:var(--accent)}
 .tx-main{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
 .tx-main b{font-weight:600;font-size:.95rem;unicode-bidi:plaintext;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx-main small{color:var(--muted);font-size:.76rem}
@@ -167,8 +168,12 @@ dialog.sheet[open]{animation:sheetUp .26s cubic-bezier(.2,.8,.2,1)}
 .field>span,.field>label{font-size:.85rem;font-weight:600;color:var(--muted)}
 input,select{min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);width:100%}
 input[dir="ltr"]{text-align:end}
+/* iOS/Android date inputs have an intrinsic min width that pushes past the screen edge in RTL */
+input[type="date"]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;width:100%;text-align:start;line-height:1.4}
+input[type="date"]::-webkit-date-and-time-value{text-align:start;margin:0}
+input[type="date"]::-webkit-calendar-picker-indicator{margin:0;opacity:.6}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .amount{display:flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:16px;padding:6px 14px;margin:6px 0 14px}
@@ -238,7 +243,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
 <header class="hdr" id="hdr">
   <div class="hdr-in">
-    <section class="netcard" aria-label="صافي الشهر">
+    <section class="netcard" aria-label="صافي تدفق الشهر">
       <div class="net-l">
         <span class="lbl" id="netLabel">صافي الشهر</span>
         <b class="net-v" id="netValue">0</b>
@@ -266,13 +271,12 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
   </section>
   <section class="view" id="view-tx" aria-label="الحركات" hidden>
     <div class="tx-tools">
-      <button class="chip" data-new="income">+ دخل</button>
-      <button class="chip" data-new="transfer">⇄ تحويل</button>
+      <button class="chip" data-new="expense">+ مصروف</button>
+      <button class="chip" data-new="transfer">⇄ تحويل بين الحسابين</button>
     </div>
     <div class="tx-tools" id="txFilter">
       <button class="chip on" data-f="all">الكل</button>
       <button class="chip" data-f="expense">مصروف</button>
-      <button class="chip" data-f="income">دخل</button>
       <button class="chip" data-f="transfer">تحويل</button>
     </div>
     <div id="txList"></div>
@@ -290,18 +294,14 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     <div class="sheet-h"><h2 id="entryTitle">إضافة مصروف</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
     <div class="seg" id="entryType">
       <button type="button" data-type="expense" class="on">مصروف</button>
-      <button type="button" data-type="income">دخل</button>
       <button type="button" data-type="transfer">تحويل</button>
     </div>
     <label class="amount"><span class="sr">المبلغ</span><input id="fAmount" inputmode="decimal" dir="ltr" placeholder="0" autocomplete="off" enterkeyhint="done"><span>ر.س</span></label>
-    <div class="field" id="fAccountWrap"><label for="fAccount" id="fAccountLbl">من حساب</label><select id="fAccount"></select></div>
-    <div class="row2" id="fTransferWrap" hidden>
-      <div class="field"><label for="fFrom">من</label><select id="fFrom"></select></div>
-      <div class="field"><label for="fTo">إلى</label><select id="fTo"></select></div>
-    </div>
+    <div class="field"><label for="fNote">الوصف (اختياري)</label><input id="fNote" maxlength="80" autocomplete="off"></div>
     <div class="row2">
-      <div class="field"><label for="fNote">الوصف (اختياري)</label><input id="fNote" maxlength="80" autocomplete="off"></div>
       <div class="field"><label for="fDate">التاريخ</label><input type="date" id="fDate" required></div>
+      <div class="field" id="fAccountWrap"><label for="fAccount" id="fAccountLbl">من حساب</label><select id="fAccount"></select></div>
+      <div class="field" id="fTransferWrap" hidden><label for="fFrom">الاتجاه</label><select id="fFrom"></select></div>
     </div>
     <p class="error" id="fErr" role="alert"></p>
     <div class="actions">
@@ -329,15 +329,12 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 <dialog class="sheet" id="onboardSheet">
   <form class="sheet-in" id="onboardForm" novalidate>
     <div class="sheet-h"><h2>أهلًا بك في تدفّق</h2></div>
-    <p class="hint">حدّد يوم البدء والأرصدة الحالية لحساباتك الأربعة. الأرصدة تُحسب في بداية يوم البدء قبل أي ضخ. تقدر تعدّلها لاحقًا من الإعدادات.</p>
+    <p class="hint">حدّد يوم البدء ورصيد الحسابين اليومي والأسبوعي الآن. الأرصدة تُحسب في بداية يوم البدء قبل أي ضخ، وتقدر تعدّلها لاحقًا من الإعدادات.</p>
     <div class="field"><label for="obStart">تاريخ البدء</label><input type="date" id="obStart"></div>
     <div class="grid2">
       <div class="field"><label for="obDaily">اليومي</label><input id="obDaily" inputmode="decimal" dir="ltr"></div>
       <div class="field"><label for="obWeekly">الأسبوعي</label><input id="obWeekly" inputmode="decimal" dir="ltr"></div>
-      <div class="field"><label for="obReserve">الإجمالي</label><input id="obReserve" inputmode="decimal" dir="ltr"></div>
-      <div class="field"><label for="obCommit">الالتزامات</label><input id="obCommit" inputmode="decimal" dir="ltr"></div>
     </div>
-    <div class="field"><label for="obCommitAmt">مبلغ الالتزامات الشهرية</label><input id="obCommitAmt" inputmode="decimal" dir="ltr"></div>
     <p class="error" id="obErr" role="alert"></p>
     <div class="actions"><button class="btn primary" type="submit">ابدأ</button></div>
   </form>
@@ -351,11 +348,11 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     <p class="hint">أي تغيير يُطبَّق فورًا ويُعاد حساب كل الأيام.</p>
 
     <fieldset><legend>الحدود العليا</legend>
-      <div class="grid3">
+      <div class="grid2">
         <label class="field"><span>اليومي</span><input data-path="caps.daily" data-kind="num" inputmode="decimal" dir="ltr"></label>
         <label class="field"><span>الأسبوعي</span><input data-path="caps.weekly" data-kind="num" inputmode="decimal" dir="ltr"></label>
-        <label class="field"><span>الإجمالي</span><input data-path="caps.reserve" data-kind="num" inputmode="decimal" dir="ltr"></label>
       </div>
+      <p class="hint">فائض اليومي فوق حده يرتفع للأسبوعي، وفائض الأسبوعي فوق حده يُسجَّل مدّخرًا.</p>
     </fieldset>
 
     <fieldset><legend>الضخ</legend>
@@ -368,14 +365,6 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
           <option value="6">السبت</option><option value="0">الأحد</option><option value="1">الاثنين</option><option value="2">الثلاثاء</option>
           <option value="3">الأربعاء</option><option value="4">الخميس</option><option value="5">الجمعة</option>
         </select></label>
-    </fieldset>
-
-    <fieldset><legend>الالتزامات الشهرية</legend>
-      <div class="grid3">
-        <label class="field"><span>المبلغ</span><input data-path="commitments.amount" data-kind="num" inputmode="decimal" dir="ltr"></label>
-        <label class="field"><span>يوم التمويل</span><input data-path="commitments.day" data-kind="int" data-min="1" data-max="31" inputmode="numeric" dir="ltr"></label>
-        <label class="field"><span>يُموَّل من</span><select data-path="commitments.source"><option value="reserve">الإجمالي</option><option value="weekly">الأسبوعي</option></select></label>
-      </div>
     </fieldset>
 
     <fieldset><legend>توزيع العجز</legend>
@@ -402,8 +391,6 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
       <div class="grid2">
         <label class="field"><span>رصيد اليومي</span><input data-path="opening.daily" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
         <label class="field"><span>رصيد الأسبوعي</span><input data-path="opening.weekly" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
-        <label class="field"><span>رصيد الإجمالي</span><input data-path="opening.reserve" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
-        <label class="field"><span>رصيد الالتزامات</span><input data-path="opening.commitments" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
       </div>
     </fieldset>
 
@@ -430,8 +417,8 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 (function (root) {
   'use strict';
   var DAY_MS = 86400000;
-  var ACCOUNTS = ['daily', 'weekly', 'reserve', 'commitments'];
-  var ACCOUNT_NAMES = { daily: 'اليومي', weekly: 'الأسبوعي', reserve: 'الإجمالي', commitments: 'الالتزامات' };
+  var ACCOUNTS = ['daily', 'weekly'];
+  var ACCOUNT_NAMES = { daily: 'اليومي', weekly: 'الأسبوعي' };
   var PLAN_MODES = ['next', 'spread', 'week', 'manual', 'none'];
 
   /* ---- date helpers: keys are 'YYYY-MM-DD', arithmetic in UTC to avoid DST issues ---- */
@@ -458,16 +445,15 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
   function defaultSettings(today) {
     return {
-      caps: { daily: 100, weekly: 350, reserve: 3000 },
+      caps: { daily: 100, weekly: 350 },
       dailyInjection: 50,
       weeklyInjection: 350,
-      weekStartDay: 5,                       // 5 = Friday (week: Friday → Thursday)
-      commitments: { amount: 0, day: 1, source: 'reserve' },
+      weekStartDay: 5,                       // 5 = Friday (week: Friday → Thursday); weekly injection lands that day
       deficit: { mode: 'next', days: 7 },    // default deficit distribution
       minDaily: { enabled: true, value: 20 },
       alertPct: 80,
       startDate: today,
-      opening: { daily: 0, weekly: 350, reserve: 3000, commitments: 0 },
+      opening: { daily: 0, weekly: 350 },
       theme: 'auto'
     };
   }
@@ -505,12 +491,17 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     if (['next', 'spread', 'week'].indexOf(s.deficit.mode) < 0) s.deficit.mode = 'next';
     s.weekStartDay = Math.max(0, Math.min(6, Math.round(s.weekStartDay)));
     s.alertPct = Math.max(1, Math.min(100, Math.round(s.alertPct)));
+    var has = function (a) { return ACCOUNTS.indexOf(a) >= 0; };
+    // only daily/weekly expenses and transfers between the two accounts are kept
     var txs = (Array.isArray(raw.transactions) ? raw.transactions : []).filter(function (t) {
-      return isObj(t) && ['expense', 'income', 'transfer'].indexOf(t.type) >= 0 && D.valid(t.date) && Number(t.amount) > 0;
+      if (!isObj(t) || !D.valid(t.date) || !(Number(t.amount) > 0)) return false;
+      if (t.type === 'expense') return t.account == null || has(t.account);
+      if (t.type === 'transfer') return has(t.from) && has(t.to) && t.from !== t.to;
+      return false;
     }).map(function (t) {
       var o = { id: String(t.id || uid()), type: t.type, amount: Math.round(Number(t.amount) * 100) / 100, date: t.date, note: String(t.note || '').slice(0, 120), created: +t.created || 0 };
-      if (t.type === 'transfer') { o.from = ACCOUNTS.indexOf(t.from) >= 0 ? t.from : 'weekly'; o.to = ACCOUNTS.indexOf(t.to) >= 0 ? t.to : 'daily'; }
-      else o.account = ACCOUNTS.indexOf(t.account) >= 0 ? t.account : (t.type === 'income' ? 'reserve' : 'daily');
+      if (t.type === 'transfer') { o.from = t.from; o.to = t.to; }
+      else o.account = t.account || 'daily';
       return o;
     });
     var plans = {};
@@ -628,26 +619,32 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
       days.push(day); byKey[k] = day;
     }
 
-    /* ---- pass 2: real account movements up to today ---- */
+    /* ---- pass 2: real account movements up to today ----
+       weekly injection arrives from outside on the week's first day; daily is fed from weekly;
+       surplus above the weekly cap leaves the system and is counted as "saved". */
     var bal = {}; ACCOUNTS.forEach(function (a) { bal[a] = toC(s.opening[a]); });
-    var caps = { daily: toC(s.caps.daily), weekly: toC(s.caps.weekly), reserve: toC(s.caps.reserve), commitments: toC(s.commitments.amount) };
+    var caps = { daily: toC(s.caps.daily), weekly: toC(s.caps.weekly) };
+    var saved = { total: 0, month: 0, week: 0 }, injectedIn = 0;
+    var mk0 = today.slice(0, 7), wk0 = D.weekStart(today, s.weekStartDay);
     var move = function (from, to, c) { if (c) { bal[from] -= c; bal[to] += c; } return c; };
     days.forEach(function (d) {
       if (d.key > today) return;
-      var f = d.flows = { weeklyIn: 0, commitIn: 0, injected: 0, advance: 0, upDaily: 0, upWeekly: 0 };
-      if (D.dow(d.key) === s.weekStartDay) f.weeklyIn = move('reserve', 'weekly', toC(s.weeklyInjection));
-      var cDay = Math.min(Math.max(1, Math.round(s.commitments.day) || 1), D.daysInMonth(d.key));
-      if (D.dom(d.key) === cDay && caps.commitments > 0) f.commitIn = move(s.commitments.source === 'weekly' ? 'weekly' : 'reserve', 'commitments', caps.commitments);
+      var f = d.flows = { weeklyIn: 0, injected: 0, advance: 0, upDaily: 0, saved: 0 };
+      if (D.dow(d.key) === s.weekStartDay) { f.weeklyIn = toC(s.weeklyInjection); bal.weekly += f.weeklyIn; injectedIn += f.weeklyIn; }
       f.injected = move('weekly', 'daily', d.available);
       (txByDate[d.key] || []).forEach(function (t) {
         var c = toC(t.amount);
-        if (t.type === 'income') bal[t.account] += c;
-        else if (t.type === 'expense') bal[t.account || 'daily'] -= c;
+        if (t.type === 'expense') bal[t.account || 'daily'] -= c;
         else if (t.type === 'transfer' && t.from !== t.to) move(t.from, t.to, c);
       });
       if (d.deficit > 0) f.advance = move('weekly', 'daily', d.deficit);   // overspend fronted now, repaid by future deductions
       if (bal.daily > caps.daily) f.upDaily = move('daily', 'weekly', bal.daily - caps.daily);
-      if (bal.weekly > caps.weekly) f.upWeekly = move('weekly', 'reserve', bal.weekly - caps.weekly);
+      if (bal.weekly > caps.weekly) {
+        f.saved = bal.weekly - caps.weekly; bal.weekly = caps.weekly;
+        saved.total += f.saved;
+        if (d.key.slice(0, 7) === mk0) saved.month += f.saved;
+        if (d.key >= wk0) saved.week += f.saved;
+      }
     });
 
     /* ---- weeks ---- */
@@ -670,16 +667,15 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
       w.rating = w.status === 'over' ? 'bad' : w.status === 'warn' ? 'fair' : 'good';
     });
 
-    /* ---- current month ---- */
-    var mk = today.slice(0, 7), month = { income: 0, expense: 0, net: 0 };
+    /* ---- current month (up to today): planned allowance vs spending ---- */
+    var month = { available: 0, spent: 0, weeklySpent: 0, net: 0, saved: saved.month };
+    days.forEach(function (d) { if (d.key.slice(0, 7) === mk0 && d.key <= today) { month.available += d.available; month.spent += d.spent; } });
     state.transactions.forEach(function (t) {
-      if (t.date.slice(0, 7) !== mk) return;
-      if (t.type === 'income') month.income += toC(t.amount);
-      else if (t.type === 'expense') month.expense += toC(t.amount);
+      if (t.type === 'expense' && t.account === 'weekly' && t.date.slice(0, 7) === mk0 && t.date <= today && t.date >= start) month.weeklySpent += toC(t.amount);
     });
-    month.net = month.income - month.expense;
+    month.net = month.available - month.spent - month.weeklySpent;
 
-    return { days: days, byKey: byKey, weeks: weeks, balances: bal, caps: caps, month: month,
+    return { days: days, byKey: byKey, weeks: weeks, balances: bal, caps: caps, month: month, saved: saved, injectedIn: injectedIn,
       base: base, floor: floor, today: today, lastActive: max(lastTx, maxDed) };
   }
 
@@ -816,12 +812,13 @@ function renderAll() {
 
 function renderSummary() {
   const r = App.res, m = r.month;
-  $('#netLabel').textContent = 'صافي ' + dfM.format(D.parse(App.today));
+  $('#netLabel').textContent = 'صافي تدفق ' + dfM.format(D.parse(App.today));
   const net = $('#netValue');
   net.className = 'net-v ' + (m.net > 0 ? 'good' : m.net < 0 ? 'bad' : '');
-  net.innerHTML = (m.net > 0 ? '<span class="arrow" aria-label="ربح">▲</span>' : m.net < 0 ? '<span class="arrow" aria-label="خسارة">▼</span>' : '')
+  net.innerHTML = (m.net > 0 ? '<span class="arrow" aria-label="فائض">▲</span>' : m.net < 0 ? '<span class="arrow" aria-label="عجز">▼</span>' : '')
     + numSpan('net', m.net, 's') + ' <small>ر.س</small>';
-  $('#netSub').innerHTML = `${m.net > 0 ? 'ربح' : m.net < 0 ? 'خسارة' : 'متعادل'} · دخل ${numSpan('inc', m.income)} · مصروف ${numSpan('exp', m.expense)}`;
+  $('#netSub').innerHTML = `${m.net > 0 ? 'فائض' : m.net < 0 ? 'عجز' : 'متعادل'} · المتاح ${numSpan('mav', m.available)} · المصروف ${numSpan('msp', m.spent + m.weeklySpent)}`
+    + (m.saved > 0 ? ` · مدّخر ${numSpan('msv', m.saved)}` : '');
   $('#accts').innerHTML = E.ACCOUNTS.map(a => {
     const b = r.balances[a], cap = r.caps[a];
     const pct = cap > 0 ? Math.max(0, Math.min(100, b / cap * 100)) : (b > 0 ? 100 : 0);
@@ -950,12 +947,12 @@ function renderWeekly() {
 
 function txLabel(t) {
   if (t.note) return esc(t.note);
-  return t.type === 'expense' ? 'مصروف' : t.type === 'income' ? 'دخل' : 'تحويل';
+  return t.type === 'expense' ? 'مصروف' : 'تحويل';
 }
 function txRow(t, showDate) {
-  const sign = t.type === 'expense' ? '−' : t.type === 'income' ? '+' : '';
-  const cls = t.type === 'expense' ? 'bad' : t.type === 'income' ? 'good' : '';
-  const sym = t.type === 'expense' ? '−' : t.type === 'income' ? '+' : '⇄';
+  const sign = t.type === 'expense' ? '−' : '';
+  const cls = t.type === 'expense' ? 'bad' : '';
+  const sym = t.type === 'expense' ? '−' : '⇄';
   const where = t.type === 'transfer' ? `${ACC[t.from]} ← ${ACC[t.to]}` : ACC[t.account];
   return `<button class="tx" data-tx="${esc(t.id)}"><span class="tx-ic ${t.type}">${sym}</span>
     <span class="tx-main"><b>${txLabel(t)}</b><small>${where}${showDate ? ' · ' + fmtDM(t.date) : ''}</small></span>
@@ -1014,17 +1011,16 @@ function ask(msg, okLabel = 'تأكيد', danger = false) {
   });
 }
 
-/* ---------------- entry sheet (expense / income / transfer) ---------------- */
+/* ---------------- entry sheet (expense / transfer) ---------------- */
 function accountOptions(sel) { return E.ACCOUNTS.map(a => `<option value="${a}"${a === sel ? ' selected' : ''}>${ACC[a]}</option>`).join(''); }
 function setEntryType(type) {
   App.entry.type = type;
   $$('#entryType button').forEach(b => b.classList.toggle('on', b.dataset.type === type));
   $('#fAccountWrap').hidden = type === 'transfer';
   $('#fTransferWrap').hidden = type !== 'transfer';
-  $('#fAccountLbl').textContent = type === 'income' ? 'إلى حساب' : 'من حساب';
   const t = App.entry.tx;
-  $('#fAccount').innerHTML = accountOptions(t && t.type === type ? t.account : (type === 'income' ? 'reserve' : 'daily'));
-  $('#entryTitle').textContent = (t ? 'تعديل ' : 'إضافة ') + (type === 'expense' ? 'مصروف' : type === 'income' ? 'دخل' : 'تحويل');
+  $('#fAccount').innerHTML = accountOptions(t && t.type === type ? t.account : 'daily');
+  $('#entryTitle').textContent = (t ? 'تعديل ' : 'إضافة ') + (type === 'expense' ? 'مصروف' : 'تحويل');
   $('#fErr').textContent = '';
 }
 function openEntry({ type = 'expense', date = App.today, id = null } = {}) {
@@ -1034,8 +1030,8 @@ function openEntry({ type = 'expense', date = App.today, id = null } = {}) {
   $('#fNote').value = tx ? tx.note : '';
   $('#fDate').value = tx ? tx.date : date;
   $('#fDate').min = App.state.settings.startDate;
-  $('#fFrom').innerHTML = accountOptions(tx && tx.type === 'transfer' ? tx.from : 'weekly');
-  $('#fTo').innerHTML = accountOptions(tx && tx.type === 'transfer' ? tx.to : 'daily');
+  const dir = tx && tx.type === 'transfer' ? tx.from : 'weekly';
+  $('#fFrom').innerHTML = `<option value="weekly"${dir === 'weekly' ? ' selected' : ''}>الأسبوعي ← اليومي</option><option value="daily"${dir === 'daily' ? ' selected' : ''}>اليومي ← الأسبوعي</option>`;
   $('#fDelete').hidden = !tx;
   setEntryType(App.entry.type);
   $('#entrySheet').showModal();
@@ -1051,8 +1047,7 @@ function submitEntry(e) {
   const t = { id: App.entry.tx ? App.entry.tx.id : E.uid(), type, amount, date, note: $('#fNote').value.trim().slice(0, 80),
     created: App.entry.tx ? App.entry.tx.created : Date.now() };
   if (type === 'transfer') {
-    t.from = $('#fFrom').value; t.to = $('#fTo').value;
-    if (t.from === t.to) return err('اختر حسابين مختلفين');
+    t.from = $('#fFrom').value; t.to = t.from === 'weekly' ? 'daily' : 'weekly';
   } else t.account = $('#fAccount').value;
   const list = App.state.transactions, i = list.findIndex(x => x.id === t.id);
   if (i >= 0) list[i] = t; else list.push(t);
@@ -1262,18 +1257,16 @@ function openOnboard() {
   const s = App.state.settings;
   $('#obStart').value = s.startDate;
   $('#obDaily').value = s.opening.daily; $('#obWeekly').value = s.opening.weekly;
-  $('#obReserve').value = s.opening.reserve; $('#obCommit').value = s.opening.commitments;
-  $('#obCommitAmt').value = s.commitments.amount;
   $('#onboardSheet').showModal();
 }
 function submitOnboard(e) {
   e.preventDefault();
   const s = App.state.settings, start = $('#obStart').value;
-  const vals = ['obDaily', 'obWeekly', 'obReserve', 'obCommit', 'obCommitAmt'].map(id => parseAmount($('#' + id).value || '0', { allowZero: true, signed: id !== 'obCommitAmt' }));
+  const vals = ['obDaily', 'obWeekly'].map(id => parseAmount($('#' + id).value || '0', { allowZero: true, signed: true }));
   if (!D.valid(start)) { $('#obErr').textContent = 'اختر تاريخ بدء صحيحًا'; return; }
   if (vals.some(isNaN)) { $('#obErr').textContent = 'تحقق من المبالغ'; return; }
   s.startDate = start;
-  [s.opening.daily, s.opening.weekly, s.opening.reserve, s.opening.commitments, s.commitments.amount] = vals;
+  [s.opening.daily, s.opening.weekly] = vals;
   App.firstRun = false; save(); $('#onboardSheet').close(); renderAll(); setView('daily');
 }
 
