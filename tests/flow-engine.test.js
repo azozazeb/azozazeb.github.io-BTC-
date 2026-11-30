@@ -29,7 +29,6 @@ function mk(settings = {}) {
 }
 let n = 0;
 const exp = (st, date, amount, account = 'daily') => st.transactions.push({ id: 'e' + n++, type: 'expense', amount, date, note: '', account });
-const inc = (st, date, amount, account) => st.transactions.push({ id: 'i' + n++, type: 'income', amount, date, note: '', account });
 const avail = (r, k) => r.byKey[k].available / 100;
 const run = (st, today = FAR) => E.compute(st, today);
 const day = (k, i) => D.add(k, i);
@@ -182,35 +181,36 @@ test('min value ≥ daily injection: nothing can be deducted → reported as unr
   assert.equal(avail(r, day(MON, 1)), 50);
 });
 
-test('account flows: weekly injection on Friday, daily injection, overflow cascades up', () => {
-  const st = mk({ opening: { daily: 0, weekly: 0, reserve: 3000, commitments: 0 } });
+test('account flows: weekly injection on Friday, daily injection, overflow cascades up and out as saved', () => {
+  const st = mk({ opening: { daily: 0, weekly: 0 } });
   let r = run(st, '2026-11-26'); // Thu, end of first week, no spending
-  assert.deepEqual({ ...r.balances }, { daily: 10000, weekly: 25000, reserve: 265000, commitments: 0 });
-  r = run(st, '2026-11-27'); // next Friday: +350 to weekly, overflow 250 back to reserve
-  assert.deepEqual({ ...r.balances }, { daily: 10000, weekly: 35000, reserve: 255000, commitments: 0 });
+  assert.deepEqual(r.balances, { daily: 10000, weekly: 25000 });
+  assert.equal(r.saved.total, 0);
+  r = run(st, '2026-11-27'); // next Friday: +350 → weekly 600 → 250 above cap leaves as saved
+  assert.deepEqual(r.balances, { daily: 10000, weekly: 35000 });
+  assert.equal(r.saved.total, 25000);
+  assert.equal(r.saved.week, 25000);
 });
 
 test('overspend is fronted by the weekly account and repaid by future deductions', () => {
-  const st = mk({ opening: { daily: 0, weekly: 350, reserve: 3000, commitments: 0 } });
+  const st = mk({ opening: { daily: 0, weekly: 350 } });
   exp(st, MON, 80); // deficit 30, repaid next day
   const r = run(st, '2026-11-24');
-  // money is conserved: opening 3350 − 80 spent
-  const total = Object.values(r.balances).reduce((a, b) => a + b, 0);
-  assert.equal(total, 335000 - 8000);
+  const total = r.balances.daily + r.balances.weekly + r.saved.total;
+  assert.equal(total, 35000 + r.injectedIn - 8000);
   assert.ok(r.balances.daily >= 0);
 });
 
-test('conservation holds with income, transfers, other-account expenses and commitments', () => {
-  const st = mk({ commitments: { amount: 800, day: 1, source: 'reserve' } });
-  inc(st, '2026-11-25', 5000, 'reserve');
-  exp(st, MON, 120); exp(st, '2026-11-29', 30, 'weekly'); exp(st, '2026-12-02', 500, 'commitments');
-  st.transactions.push({ id: 't1', type: 'transfer', amount: 100, date: '2026-11-28', from: 'reserve', to: 'weekly', note: '' });
+test('conservation holds with transfers and weekly-account expenses', () => {
+  const st = mk();
+  exp(st, MON, 120); exp(st, '2026-11-29', 30, 'weekly'); exp(st, '2026-12-02', 15);
+  st.transactions.push({ id: 't1', type: 'transfer', amount: 40, date: '2026-11-28', from: 'weekly', to: 'daily', note: '' });
   const r = run(st, '2026-12-10');
-  const total = Object.values(r.balances).reduce((a, b) => a + b, 0);
-  assert.equal(total, (3350 + 5000 - 120 - 30 - 500) * 100);
+  const total = r.balances.daily + r.balances.weekly + r.saved.total;
+  assert.equal(total, 35000 + r.injectedIn - (120 + 30 + 15) * 100);
+  assert.equal(r.injectedIn, 3 * 35000); // Fridays 20/11, 27/11, 4/12
   assert.ok(r.balances.daily <= r.caps.daily);
   assert.ok(r.balances.weekly <= r.caps.weekly);
-  assert.equal(r.balances.commitments, 30000); // funded 800 on Dec 1, spent 500
 });
 
 test('weekly view: totals, rating and carried deficit', () => {
@@ -238,10 +238,13 @@ test('day status: warn at alert % of effective available, over above it', () => 
   assert.equal(run(st).byKey[day(MON, 1)].status, 'warn');
 });
 
-test('month net = income − expenses of the current month', () => {
-  const st = mk(); inc(st, '2026-11-25', 4000, 'reserve'); exp(st, MON, 40); exp(st, '2026-12-01', 10);
-  const r = run(st, '2026-11-30');
-  assert.deepEqual({ ...r.month }, { income: 400000, expense: 4000, net: 396000 });
+test('month net = allowance − spending of the current month up to today', () => {
+  const st = mk(); exp(st, MON, 40); exp(st, '2026-11-29', 10, 'weekly'); exp(st, '2026-12-01', 10);
+  const r = run(st, '2026-11-30'); // 20/11 … 30/11 = 11 days × 50
+  assert.equal(r.month.available, 55000);
+  assert.equal(r.month.spent, 4000);
+  assert.equal(r.month.weeklySpent, 1000);
+  assert.equal(r.month.net, 50000);
 });
 
 test('future days show projected deductions from today\'s overspend', () => {
@@ -255,12 +258,17 @@ test('future days show projected deductions from today\'s overspend', () => {
 test('normalizeState: rejects garbage, fills defaults, cleans transactions & plans', () => {
   assert.throws(() => E.normalizeState('x', START));
   assert.throws(() => E.normalizeState({ foo: 1 }, START));
-  const s = E.normalizeState({ settings: { caps: { daily: 120 } }, transactions: [
-    { type: 'expense', amount: 5, date: '2026-11-21' }, { type: 'bogus', amount: 5, date: '2026-11-21' }, { type: 'expense', amount: -1, date: '2026-11-21' }
+  const s = E.normalizeState({ settings: { caps: { daily: 120, reserve: 3000 }, commitments: { amount: 5 } }, transactions: [
+    { type: 'expense', amount: 5, date: '2026-11-21' }, { type: 'bogus', amount: 5, date: '2026-11-21' }, { type: 'expense', amount: -1, date: '2026-11-21' },
+    { type: 'income', amount: 500, date: '2026-11-21', account: 'reserve' }, { type: 'expense', amount: 5, date: '2026-11-21', account: 'commitments' },
+    { type: 'transfer', amount: 5, date: '2026-11-21', from: 'reserve', to: 'weekly' }, { type: 'transfer', amount: 5, date: '2026-11-21', from: 'weekly', to: 'daily' }
   ], plans: { '2026-11-21': { mode: 'spread', days: 999 }, bad: { mode: 'next' } } }, START);
   assert.equal(s.settings.caps.daily, 120);
   assert.equal(s.settings.caps.weekly, 350);
-  assert.equal(s.transactions.length, 1);
+  // old data from the 4-account version: income, reserve/commitments items are dropped
+  assert.equal(s.transactions.length, 2);
+  assert.equal(s.settings.caps.reserve, undefined);
+  assert.equal(s.settings.commitments, undefined);
   assert.equal(s.transactions[0].account, 'daily');
   assert.deepEqual({ ...s.plans['2026-11-21'] }, { mode: 'spread', days: 365 });
   assert.equal(Object.keys(s.plans).length, 1);
