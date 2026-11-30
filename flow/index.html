@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تدفّق</title>
+<meta name="description" content="إدارة التدفقات المالية بين الحسابات اليومية والأسبوعية والإجمالية والالتزامات">
+<meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1211" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="تدفّق">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f5f1; --surface:#ffffff; --surface-2:#f8f9f6; --text:#1b1d1a; --muted:#6a7068; --border:#e2e5de;
+  --accent:#2f6f62; --accent-ink:#ffffff; --accent-soft:rgba(47,111,98,.10);
+  --good:#2b7a4b; --good-soft:rgba(43,122,75,.08);
+  --warn:#bd6800; --warn-soft:rgba(214,125,10,.11);
+  --bad:#c23b2e; --bad-soft:rgba(194,59,46,.08);
+  --future:#a3a8a0; --future-soft:rgba(120,125,118,.05);
+  --flash:rgba(47,111,98,.16);
+  --radius:16px; --hdr:190px;
+  --font:"IBM Plex Sans Arabic","Tajawal","Cairo",system-ui,"Segoe UI",Tahoma,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1211; --surface:#171b19; --surface-2:#1c211f; --text:#eef1ec; --muted:#9aa29b; --border:#29302c;
+    --accent:#6cc2ad; --accent-ink:#06201a; --accent-soft:rgba(108,194,173,.13);
+    --good:#62cc8e; --good-soft:rgba(98,204,142,.09);
+    --warn:#f2a649; --warn-soft:rgba(242,166,73,.12);
+    --bad:#f07a6c; --bad-soft:rgba(240,122,108,.11);
+    --future:#68716b; --future-soft:rgba(255,255,255,.02);
+    --flash:rgba(108,194,173,.18);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1211; --surface:#171b19; --surface-2:#1c211f; --text:#eef1ec; --muted:#9aa29b; --border:#29302c;
+  --accent:#6cc2ad; --accent-ink:#06201a; --accent-soft:rgba(108,194,173,.13);
+  --good:#62cc8e; --good-soft:rgba(98,204,142,.09);
+  --warn:#f2a649; --warn-soft:rgba(242,166,73,.12);
+  --bad:#f07a6c; --bad-soft:rgba(240,122,108,.11);
+  --future:#68716b; --future-soft:rgba(255,255,255,.02);
+  --flash:rgba(108,194,173,.18);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;letter-spacing:0}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.6;overflow-x:hidden;min-height:100dvh}
+button,input,select{font:inherit;color:inherit}
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block;font-variant-numeric:tabular-nums}
+.good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)} .muted{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- header ---------- */
+.hdr{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--border)}
+.hdr-in{max-width:760px;margin-inline:auto;display:flex;flex-direction:column;gap:8px}
+.netcard{display:flex;align-items:center;gap:10px}
+.net-l{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:0}
+.net-l .lbl{font-size:.85rem;color:var(--muted);font-weight:500}
+.net-v{font-size:1.55rem;font-weight:700;line-height:1.25;transition:color .4s}
+.net-v small{font-size:.75rem;font-weight:500;color:var(--muted)}
+.net-v .arrow{font-size:.7em;margin-inline-end:4px;vertical-align:.12em}
+.net-sub{flex-basis:100%;font-size:.78rem;color:var(--muted);line-height:1.4}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
+.icon-btn:active{transform:scale(.96)}
+.accts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.acct{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 8px 7px;min-width:0}
+.a-top{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.a-top span{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-top b{font-size:1rem;font-weight:700;white-space:nowrap}
+.acct small{display:block;font-size:.66rem;color:var(--muted);line-height:1.3;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{height:6px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden;margin-top:4px}
+.meter>i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1),background-color .4s}
+.acct.over .meter>i{background:var(--warn)} .acct.over small{color:var(--warn)} .acct.neg .meter>i{background:var(--bad)} .acct.neg b{color:var(--bad)}
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:600;cursor:pointer;font-size:.92rem}
+.seg button[aria-selected="true"],.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* ---------- main ---------- */
+main{max-width:760px;margin-inline:auto;padding:12px 16px calc(110px + env(safe-area-inset-bottom))}
+.view[hidden]{display:none}
+.list{display:flex;flex-direction:column;gap:10px}
+.more{display:block;margin:0 auto 10px;min-height:40px;padding:0 16px;border-radius:99px;border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:.88rem}
+.wk-sep{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin-top:6px}
+.wk-sep::after{content:"";flex:1;height:1px;background:var(--border)}
+
+/* day + week cards */
+.day,.wk{position:relative;background:var(--surface);border:1px solid var(--border);border-inline-start:4px solid var(--border);border-radius:var(--radius);padding:12px 14px;cursor:pointer;
+  transition:background-color .45s ease,border-color .45s ease,opacity .3s;scroll-margin-top:calc(var(--hdr) + 10px)}
+.day:active,.wk:active{transform:scale(.995)}
+.st-ok{border-inline-start-color:var(--good)}
+.st-warn{border-inline-start-color:var(--warn);background:linear-gradient(var(--warn-soft),var(--warn-soft)),var(--surface)}
+.st-over{border-inline-start-color:var(--bad);background:linear-gradient(var(--bad-soft),var(--bad-soft)),var(--surface)}
+.st-future{border-inline-start-color:var(--future);background:linear-gradient(var(--future-soft),var(--future-soft)),var(--surface)}
+.st-future .d-avail b,.st-future .d-grid dd{color:var(--muted)}
+.is-today{box-shadow:0 0 0 2px var(--accent-soft);border-color:var(--accent);}
+.st-warn.is-today{border-inline-start-color:var(--warn)} .st-over.is-today{border-inline-start-color:var(--bad)} .st-ok.is-today{border-inline-start-color:var(--good)}
+.st-warn .meter>i{background:var(--warn)} .st-over .meter>i{background:var(--bad)} .st-future .meter>i{background:var(--future)} .st-ok .meter>i{background:var(--good)}
+.d-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.d-date{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;line-height:1.35}
+.d-date b{font-size:1.02rem}
+.d-date span{color:var(--muted);font-size:.85rem}
+.tag{font-style:normal;font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted)}
+.tag.today{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.d-avail{text-align:end;line-height:1.2;flex:none}
+.d-avail small{display:block;font-size:.7rem;color:var(--muted)}
+.d-avail b{font-size:1.45rem;font-weight:700}
+.d-avail em{font-style:normal;font-size:.72rem;color:var(--muted);margin-inline-start:3px}
+.d-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 0}
+.d-grid div{min-width:0}
+.d-grid dt{font-size:.7rem;color:var(--muted);line-height:1.3}
+.d-grid dd{margin:0;font-weight:600;font-size:.95rem;line-height:1.4}
+.d-notes{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.n{margin:0;font-size:.8rem;line-height:1.5;display:flex;align-items:flex-start;gap:6px;color:var(--muted)}
+.n svg.i{width:15px;height:15px;margin-top:3px}
+.n.def{color:var(--bad)} .n.alert{color:var(--warn);font-weight:600} .n.ok{color:var(--good)}
+.n.ded{color:var(--text)} .n.ded svg{color:var(--bad)}
+.link{border:0;background:none;color:var(--accent);font-weight:600;padding:0 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:inherit;min-height:24px}
+.flash{animation:flash .9s ease}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--flash),inset 0 0 0 999px var(--flash)}100%{box-shadow:0 0 0 0 transparent,inset 0 0 0 999px transparent}}
+.w-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.w-head b{font-size:.98rem}
+.rate{font-size:.75rem;font-weight:700;padding:2px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.rate.good{color:var(--good)} .rate.fair{color:var(--warn)} .rate.bad{color:var(--bad)} .rate.none{color:var(--muted)}
+.w-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* transactions */
+.tx-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.chip{min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:.88rem;font-weight:500}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.tx-group h3{font-size:.8rem;color:var(--muted);font-weight:600;margin:12px 4px 6px}
+.tx{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;min-height:56px}
+.tx-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;font-weight:700}
+.tx-ic.expense{background:var(--bad-soft);color:var(--bad)} .tx-ic.income{background:var(--good-soft);color:var(--good)} .tx-ic.transfer{background:var(--accent-soft);color:var(--accent)}
+.tx-main{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.tx-main b{font-weight:600;font-size:.95rem;unicode-bidi:plaintext;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-main small{color:var(--muted);font-size:.76rem}
+.tx-amt{font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:36px 12px;border:1px dashed var(--border);border-radius:var(--radius);font-size:.92rem}
+
+/* FAB */
+.fab{position:fixed;inset-inline-start:max(16px,calc(50% - 364px));bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;width:60px;height:60px;border-radius:20px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.fab svg.i{width:28px;height:28px;stroke-width:2.4}
+.fab:active{transform:scale(.95)}
+
+/* sheets */
+dialog.sheet{border:0;padding:0;width:100%;max-width:560px;margin:auto auto 0;max-height:94dvh;border-radius:22px 22px 0 0;background:var(--surface);color:var(--text);overflow:hidden}
+dialog.sheet::backdrop{background:rgba(10,12,11,.45)}
+dialog.sheet[open]{animation:sheetUp .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.sheet-in{max-height:94dvh;overflow:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.sheet-h h2{font-size:1.12rem;margin:0;line-height:1.4}
+.grab{width:40px;height:4px;border-radius:9px;background:var(--border);margin:0 auto 10px}
+@media (min-width:720px){dialog.sheet{margin:auto;border-radius:22px}}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;min-width:0}
+.field>span,.field>label{font-size:.85rem;font-weight:600;color:var(--muted)}
+input,select{min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);width:100%}
+input[dir="ltr"]{text-align:end}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.amount{display:flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:16px;padding:6px 14px;margin:6px 0 14px}
+.amount input{border:0;background:transparent;font-size:2.2rem;font-weight:700;min-height:64px;padding:0;text-align:center}
+.amount input:focus-visible{outline:none}
+.amount:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.amount span{color:var(--muted);font-weight:600}
+.btn{min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--border);background:var(--surface);font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.small{min-height:40px;padding:0 14px;font-size:.9rem}
+.actions{display:flex;gap:10px;margin-top:6px}
+.actions .btn.primary{flex:1}
+.error{color:var(--bad);font-size:.85rem;min-height:1.2em;margin:0 0 6px}
+.hint{color:var(--muted);font-size:.82rem;margin:0 0 12px;line-height:1.6}
+fieldset{border:1px solid var(--border);border-radius:14px;padding:10px 12px 2px;margin:0 0 12px;min-width:0}
+legend{font-weight:700;font-size:.95rem;padding:0 6px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;margin-bottom:8px;cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;width:50px;height:30px;min-height:0;border-radius:99px;background:var(--border);position:relative;cursor:pointer;flex:none;padding:0;border:0;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:inset-inline-start .2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{inset-inline-start:23px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.95rem}
+.kv:last-child{border-bottom:0}
+.kv>span{color:var(--muted)}
+.kv b{font-weight:700}
+.box{border:1px solid var(--border);border-radius:14px;padding:4px 12px;margin-bottom:12px;background:var(--surface-2)}
+.box.bad{border-color:var(--bad);background:var(--bad-soft);color:inherit}
+.allocs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.alloc{font-size:.8rem;padding:3px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--border)}
+.alloc.ext{border-style:dashed}
+.opt{display:block;border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.opt.on{border-color:var(--accent);background:var(--accent-soft)}
+.opt-h{display:flex;align-items:center;gap:10px;font-weight:600}
+.opt-h input{width:20px;height:20px;min-height:0;accent-color:var(--accent);flex:none}
+.opt p{margin:4px 0 0;padding-inline-start:30px;font-size:.8rem;color:var(--muted)}
+.opt-x{padding-inline-start:30px;margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opt-x input{width:90px;min-height:36px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px;width:100%}
+.cal .h{font-size:.68rem;color:var(--muted);text-align:center}
+.cal button{min-height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:.85rem;line-height:1.1;padding:2px 0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.cal button small{font-size:.6rem;color:var(--muted)}
+.cal button.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.cal button.sel small{color:inherit}
+.cal button:disabled{opacity:.3;cursor:default}
+.preview{border:1px dashed var(--border);border-radius:14px;padding:10px 12px;margin:10px 0}
+.preview h4{margin:0 0 4px;font-size:.88rem}
+.tx-in-day .tx{background:var(--surface-2)}
+
+/* toast */
+.toast{position:fixed;inset-inline:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;max-width:460px;margin-inline:auto;background:var(--text);color:var(--bg);
+  padding:10px 14px;border-radius:14px;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(10px);transition:.22s;pointer-events:none;font-size:.9rem;line-height:1.5}
+.toast.show{opacity:1;transform:none;pointer-events:auto}
+.toast span{flex:1}
+.toast button{border:0;background:transparent;color:var(--bg);font-weight:700;text-decoration:underline;cursor:pointer;min-height:36px;white-space:nowrap}
+
+@media (min-width:720px){
+  .net-v{font-size:1.8rem}
+  .accts{gap:10px} .acct{padding:8px 12px}
+  .a-top span{font-size:.82rem} .a-top b{font-size:1.1rem}
+}
+@media (max-width:360px){ .d-grid dd{font-size:.88rem} .a-top b{font-size:.88rem} .acct{padding:6px} }
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hdr" id="hdr">
+  <div class="hdr-in">
+    <section class="netcard" aria-label="صافي الشهر">
+      <div class="net-l">
+        <span class="lbl" id="netLabel">صافي الشهر</span>
+        <b class="net-v" id="netValue">0</b>
+        <span class="net-sub" id="netSub"></span>
+      </div>
+      <button class="icon-btn" id="btnTheme" aria-label="تبديل المظهر"><svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      <button class="icon-btn" id="btnSettings" aria-label="الإعدادات"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </section>
+    <section class="accts" id="accts" aria-label="أرصدة الحسابات"></section>
+    <nav class="seg" role="tablist" aria-label="طريقة العرض">
+      <button role="tab" data-view="daily" aria-selected="true">يومي</button>
+      <button role="tab" data-view="weekly" aria-selected="false">أسبوعي</button>
+      <button role="tab" data-view="tx" aria-selected="false">الحركات</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="view" id="view-daily" aria-label="العرض اليومي">
+    <button class="more" id="moreDays">عرض أيام أقدم</button>
+    <div class="list" id="dayList"></div>
+  </section>
+  <section class="view" id="view-weekly" aria-label="العرض الأسبوعي" hidden>
+    <div class="list" id="weekList"></div>
+  </section>
+  <section class="view" id="view-tx" aria-label="الحركات" hidden>
+    <div class="tx-tools">
+      <button class="chip" data-new="income">+ دخل</button>
+      <button class="chip" data-new="transfer">⇄ تحويل</button>
+    </div>
+    <div class="tx-tools" id="txFilter">
+      <button class="chip on" data-f="all">الكل</button>
+      <button class="chip" data-f="expense">مصروف</button>
+      <button class="chip" data-f="income">دخل</button>
+      <button class="chip" data-f="transfer">تحويل</button>
+    </div>
+    <div id="txList"></div>
+    <button class="more" id="moreTx" hidden>عرض المزيد</button>
+  </section>
+</main>
+
+<button class="fab" id="fab" aria-label="إضافة مصروف"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- entry sheet -->
+<dialog class="sheet" id="entrySheet" aria-labelledby="entryTitle">
+  <form class="sheet-in" id="entryForm" novalidate>
+    <div class="grab"></div>
+    <div class="sheet-h"><h2 id="entryTitle">إضافة مصروف</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
+    <div class="seg" id="entryType">
+      <button type="button" data-type="expense" class="on">مصروف</button>
+      <button type="button" data-type="income">دخل</button>
+      <button type="button" data-type="transfer">تحويل</button>
+    </div>
+    <label class="amount"><span class="sr">المبلغ</span><input id="fAmount" inputmode="decimal" dir="ltr" placeholder="0" autocomplete="off" enterkeyhint="done"><span>ر.س</span></label>
+    <div class="field" id="fAccountWrap"><label for="fAccount" id="fAccountLbl">من حساب</label><select id="fAccount"></select></div>
+    <div class="row2" id="fTransferWrap" hidden>
+      <div class="field"><label for="fFrom">من</label><select id="fFrom"></select></div>
+      <div class="field"><label for="fTo">إلى</label><select id="fTo"></select></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="fNote">الوصف (اختياري)</label><input id="fNote" maxlength="80" autocomplete="off"></div>
+      <div class="field"><label for="fDate">التاريخ</label><input type="date" id="fDate" required></div>
+    </div>
+    <p class="error" id="fErr" role="alert"></p>
+    <div class="actions">
+      <button class="btn primary" type="submit">حفظ</button>
+      <button class="btn danger" type="button" id="fDelete" hidden>حذف</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- day sheet -->
+<dialog class="sheet" id="daySheet"><div class="sheet-in" id="dayBody"></div></dialog>
+
+<!-- plan sheet -->
+<dialog class="sheet" id="planSheet"><div class="sheet-in"><div class="grab"></div><div id="planBody"></div></div></dialog>
+
+<!-- confirm -->
+<dialog class="sheet" id="askSheet">
+  <form class="sheet-in" method="dialog">
+    <p id="askMsg" style="font-size:1rem;margin:6px 0 16px;line-height:1.7"></p>
+    <div class="actions"><button class="btn primary" value="ok" id="askOk">تأكيد</button><button class="btn" value="cancel">إلغاء</button></div>
+  </form>
+</dialog>
+
+<!-- onboarding -->
+<dialog class="sheet" id="onboardSheet">
+  <form class="sheet-in" id="onboardForm" novalidate>
+    <div class="sheet-h"><h2>أهلًا بك في تدفّق</h2></div>
+    <p class="hint">حدّد يوم البدء والأرصدة الحالية لحساباتك الأربعة. الأرصدة تُحسب في بداية يوم البدء قبل أي ضخ. تقدر تعدّلها لاحقًا من الإعدادات.</p>
+    <div class="field"><label for="obStart">تاريخ البدء</label><input type="date" id="obStart"></div>
+    <div class="grid2">
+      <div class="field"><label for="obDaily">اليومي</label><input id="obDaily" inputmode="decimal" dir="ltr"></div>
+      <div class="field"><label for="obWeekly">الأسبوعي</label><input id="obWeekly" inputmode="decimal" dir="ltr"></div>
+      <div class="field"><label for="obReserve">الإجمالي</label><input id="obReserve" inputmode="decimal" dir="ltr"></div>
+      <div class="field"><label for="obCommit">الالتزامات</label><input id="obCommit" inputmode="decimal" dir="ltr"></div>
+    </div>
+    <div class="field"><label for="obCommitAmt">مبلغ الالتزامات الشهرية</label><input id="obCommitAmt" inputmode="decimal" dir="ltr"></div>
+    <p class="error" id="obErr" role="alert"></p>
+    <div class="actions"><button class="btn primary" type="submit">ابدأ</button></div>
+  </form>
+</dialog>
+
+<!-- settings -->
+<dialog class="sheet" id="settingsSheet">
+  <div class="sheet-in" id="settingsForm">
+    <div class="grab"></div>
+    <div class="sheet-h"><h2>الإعدادات</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
+    <p class="hint">أي تغيير يُطبَّق فورًا ويُعاد حساب كل الأيام.</p>
+
+    <fieldset><legend>الحدود العليا</legend>
+      <div class="grid3">
+        <label class="field"><span>اليومي</span><input data-path="caps.daily" data-kind="num" inputmode="decimal" dir="ltr"></label>
+        <label class="field"><span>الأسبوعي</span><input data-path="caps.weekly" data-kind="num" inputmode="decimal" dir="ltr"></label>
+        <label class="field"><span>الإجمالي</span><input data-path="caps.reserve" data-kind="num" inputmode="decimal" dir="ltr"></label>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>الضخ</legend>
+      <div class="grid2">
+        <label class="field"><span>الضخ اليومي</span><input data-path="dailyInjection" data-kind="num" inputmode="decimal" dir="ltr"></label>
+        <label class="field"><span>الضخ الأسبوعي</span><input data-path="weeklyInjection" data-kind="num" inputmode="decimal" dir="ltr"></label>
+      </div>
+      <label class="field"><span>يوم الضخ الأسبوعي (وبداية الأسبوع)</span>
+        <select data-path="weekStartDay" data-kind="int">
+          <option value="6">السبت</option><option value="0">الأحد</option><option value="1">الاثنين</option><option value="2">الثلاثاء</option>
+          <option value="3">الأربعاء</option><option value="4">الخميس</option><option value="5">الجمعة</option>
+        </select></label>
+    </fieldset>
+
+    <fieldset><legend>الالتزامات الشهرية</legend>
+      <div class="grid3">
+        <label class="field"><span>المبلغ</span><input data-path="commitments.amount" data-kind="num" inputmode="decimal" dir="ltr"></label>
+        <label class="field"><span>يوم التمويل</span><input data-path="commitments.day" data-kind="int" data-min="1" data-max="31" inputmode="numeric" dir="ltr"></label>
+        <label class="field"><span>يُموَّل من</span><select data-path="commitments.source"><option value="reserve">الإجمالي</option><option value="weekly">الأسبوعي</option></select></label>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>توزيع العجز</legend>
+      <div class="grid2">
+        <label class="field"><span>الطريقة الافتراضية</span>
+          <select data-path="deficit.mode">
+            <option value="next">من اليوم التالي فقط</option>
+            <option value="spread">بالتساوي على عدد أيام</option>
+            <option value="week">على باقي أيام الأسبوع</option>
+          </select></label>
+        <label class="field" id="defDaysWrap"><span>عدد الأيام</span><input data-path="deficit.days" data-kind="int" data-min="1" data-max="365" inputmode="numeric" dir="ltr"></label>
+      </div>
+      <p class="hint">تُطبَّق على كل تجاوز لم تحدد له طريقة خاصة.</p>
+      <label class="switch"><span><b>الحد الأدنى لليوم</b><br><small class="muted">لا ينزل متاح أي يوم عن هذا الحد بسبب الخصم، والباقي يمتد لأيام إضافية.</small></span><input type="checkbox" data-path="minDaily.enabled" role="switch"></label>
+      <label class="field"><span>قيمة الحد الأدنى</span><input data-path="minDaily.value" data-kind="num" inputmode="decimal" dir="ltr"></label>
+    </fieldset>
+
+    <fieldset><legend>التنبيه</legend>
+      <label class="field"><span>نسبة التنبيه من المتاح (%)</span><input data-path="alertPct" data-kind="int" data-min="1" data-max="100" inputmode="numeric" dir="ltr"></label>
+    </fieldset>
+
+    <fieldset><legend>نقطة البداية</legend>
+      <label class="field"><span>تاريخ البدء</span><input type="date" data-path="startDate"></label>
+      <div class="grid2">
+        <label class="field"><span>رصيد اليومي</span><input data-path="opening.daily" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
+        <label class="field"><span>رصيد الأسبوعي</span><input data-path="opening.weekly" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
+        <label class="field"><span>رصيد الإجمالي</span><input data-path="opening.reserve" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
+        <label class="field"><span>رصيد الالتزامات</span><input data-path="opening.commitments" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>المظهر</legend>
+      <label class="field"><span>الوضع</span><select data-path="theme"><option value="auto">تلقائي حسب الجهاز</option><option value="light">فاتح</option><option value="dark">داكن</option></select></label>
+    </fieldset>
+
+    <fieldset><legend>البيانات</legend>
+      <p class="hint">البيانات محفوظة على هذا الجهاز فقط. صدّر نسخة احتياطية بانتظام.</p>
+      <div class="actions" style="flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="btn small" id="btnExport">تصدير JSON</button>
+        <button type="button" class="btn small" id="btnImport">استيراد JSON</button>
+        <button type="button" class="btn small danger" id="btnReset">مسح كل البيانات</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </fieldset>
+  </div>
+</dialog>
+
+<!-- ======================================================================
+     ENGINE: pure calculation logic (no DOM). Tested by tests/flow-engine.test.js
+     ====================================================================== -->
+<script id="engine">
+(function (root) {
+  'use strict';
+  var DAY_MS = 86400000;
+  var ACCOUNTS = ['daily', 'weekly', 'reserve', 'commitments'];
+  var ACCOUNT_NAMES = { daily: 'اليومي', weekly: 'الأسبوعي', reserve: 'الإجمالي', commitments: 'الالتزامات' };
+  var PLAN_MODES = ['next', 'spread', 'week', 'manual', 'none'];
+
+  /* ---- date helpers: keys are 'YYYY-MM-DD', arithmetic in UTC to avoid DST issues ---- */
+  var D = {
+    parse: function (k) { var p = k.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); },
+    key: function (t) { return new Date(t).toISOString().slice(0, 10); },
+    add: function (k, n) { return D.key(D.parse(k) + n * DAY_MS); },
+    dow: function (k) { return new Date(D.parse(k)).getUTCDay(); },
+    diff: function (a, b) { return Math.round((D.parse(b) - D.parse(a)) / DAY_MS); },
+    weekStart: function (k, s) { return D.add(k, -((D.dow(k) - s + 7) % 7)); },
+    weekEnd: function (k, s) { return D.add(D.weekStart(k, s), 6); },
+    dom: function (k) { return +k.slice(8, 10); },
+    daysInMonth: function (k) { return new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).getUTCDate(); },
+    valid: function (k) { return typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !isNaN(D.parse(k)) && D.key(D.parse(k)) === k; },
+    todayLocal: function () {
+      var n = new Date();
+      return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    }
+  };
+  var max = function (a, b) { return a > b ? a : b; };
+
+  /* money: state stores riyals; engine works in integer halalas (cents) */
+  var toC = function (x) { return Math.round((Number(x) || 0) * 100); };
+
+  function defaultSettings(today) {
+    return {
+      caps: { daily: 100, weekly: 350, reserve: 3000 },
+      dailyInjection: 50,
+      weeklyInjection: 350,
+      weekStartDay: 5,                       // 5 = Friday (week: Friday → Thursday)
+      commitments: { amount: 0, day: 1, source: 'reserve' },
+      deficit: { mode: 'next', days: 7 },    // default deficit distribution
+      minDaily: { enabled: true, value: 20 },
+      alertPct: 80,
+      startDate: today,
+      opening: { daily: 0, weekly: 350, reserve: 3000, commitments: 0 },
+      theme: 'auto'
+    };
+  }
+
+  function createState(today) {
+    return { version: 1, settings: defaultSettings(today), transactions: [], plans: {} };
+  }
+
+  function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+  function merge(base, over) {
+    var out = {};
+    Object.keys(base).forEach(function (k) {
+      if (isObj(base[k])) out[k] = merge(base[k], isObj(over[k]) ? over[k] : {});
+      else out[k] = (over[k] === undefined || over[k] === null || typeof over[k] !== typeof base[k]) ? base[k] : over[k];
+    });
+    return out;
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  function cleanPlan(p) {
+    if (!isObj(p) || PLAN_MODES.indexOf(p.mode) < 0) return null;
+    var out = { mode: p.mode };
+    if (p.mode === 'spread') out.days = Math.max(1, Math.min(365, Math.round(+p.days) || 1));
+    if (p.mode === 'manual') out.dates = (Array.isArray(p.dates) ? p.dates : []).filter(D.valid);
+    return out;
+  }
+
+  /** Validate & fill defaults on a state loaded from storage or an imported file. Throws on garbage. */
+  function normalizeState(raw, today) {
+    if (!isObj(raw)) throw new Error('invalid');
+    if (!isObj(raw.settings) && !Array.isArray(raw.transactions)) throw new Error('invalid');
+    var base = createState(today);
+    var s = merge(base.settings, isObj(raw.settings) ? raw.settings : {});
+    if (!D.valid(s.startDate)) s.startDate = today;
+    if (['next', 'spread', 'week'].indexOf(s.deficit.mode) < 0) s.deficit.mode = 'next';
+    s.weekStartDay = Math.max(0, Math.min(6, Math.round(s.weekStartDay)));
+    s.alertPct = Math.max(1, Math.min(100, Math.round(s.alertPct)));
+    var txs = (Array.isArray(raw.transactions) ? raw.transactions : []).filter(function (t) {
+      return isObj(t) && ['expense', 'income', 'transfer'].indexOf(t.type) >= 0 && D.valid(t.date) && Number(t.amount) > 0;
+    }).map(function (t) {
+      var o = { id: String(t.id || uid()), type: t.type, amount: Math.round(Number(t.amount) * 100) / 100, date: t.date, note: String(t.note || '').slice(0, 120), created: +t.created || 0 };
+      if (t.type === 'transfer') { o.from = ACCOUNTS.indexOf(t.from) >= 0 ? t.from : 'weekly'; o.to = ACCOUNTS.indexOf(t.to) >= 0 ? t.to : 'daily'; }
+      else o.account = ACCOUNTS.indexOf(t.account) >= 0 ? t.account : (t.type === 'income' ? 'reserve' : 'daily');
+      return o;
+    });
+    var plans = {};
+    if (isObj(raw.plans)) Object.keys(raw.plans).forEach(function (k) { var p = cleanPlan(raw.plans[k]); if (D.valid(k) && p) plans[k] = p; });
+    return { version: 1, settings: s, transactions: txs, plans: plans };
+  }
+
+  function range(d, n) { var out = []; for (var i = 1; i <= n; i++) out.push(D.add(d, i)); return out; }
+
+  /** Which days a deficit from day `d` should be deducted from, before min-floor adjustments. */
+  function planTargets(plan, d, s) {
+    var mode = plan && plan.mode;
+    if (mode === 'none') return { mode: mode, targets: [] };
+    if (mode === 'spread') {
+      var n = Math.max(1, Math.min(365, Math.round(+plan.days) || 1));
+      return { mode: mode, targets: range(d, n) };
+    }
+    if (mode === 'week') {
+      var left = D.diff(d, D.weekEnd(d, s.weekStartDay));
+      if (left >= 1) return { mode: mode, targets: range(d, left) };
+      return { mode: mode, targets: [D.add(d, 1)], fallback: true };
+    }
+    if (mode === 'manual') {
+      var seen = {}, t = (plan.dates || []).filter(function (x) { if (seen[x] || !(x > d)) return false; seen[x] = 1; return true; }).sort();
+      if (t.length) return { mode: mode, targets: t };
+      return { mode: mode, targets: [D.add(d, 1)], fallback: true };
+    }
+    return { mode: 'next', targets: [D.add(d, 1)] };
+  }
+
+  /**
+   * Split `total` (cents) equally across `targets`; each day takes at most capacity(day).
+   * Whatever cannot fit spills to the days right after the last target, at the same pace.
+   */
+  function allocate(total, targets, capacity, add) {
+    var n = targets.length, share = Math.floor(total / n), rem = total - share * n;
+    var left = total, allocs = [], extended = false;
+    function put(k, c, ext) {
+      add(k, c); left -= c;
+      var last = allocs.length && allocs[allocs.length - 1];
+      if (last && last.key === k) last.c += c; else allocs.push({ key: k, c: c, ext: !!ext });
+    }
+    targets.forEach(function (k, i) {
+      var take = Math.min(share + (i < rem ? 1 : 0), capacity(k));
+      if (take > 0) put(k, take, false);
+    });
+    if (left > 0) {
+      var pace = Math.max(1, share + (rem > 0 ? 1 : 0)), k = targets[n - 1], guard = 0;
+      while (left > 0 && guard++ < 3660) {
+        k = D.add(k, 1);
+        var take = Math.min(left, pace, capacity(k));
+        if (take > 0) { put(k, take, true); extended = true; }
+      }
+    }
+    return { allocs: allocs, left: left, extended: extended };
+  }
+
+  function dayStatus(day, alertPct) {
+    if (day.spent > day.available) return 'over';
+    if (day.available > 0 && day.spent > 0 && day.spent * 100 >= day.available * alertPct) return 'warn';
+    return 'ok';
+  }
+
+  /**
+   * Main calculation. Pure: same state + today → same result.
+   * Returns cents everywhere.
+   */
+  function compute(state, today, opts) {
+    opts = opts || {};
+    var s = state.settings;
+    var base = Math.max(0, toC(s.dailyInjection));
+    var floor = s.minDaily.enabled ? Math.min(Math.max(0, toC(s.minDaily.value)), base) : 0;
+    var start = s.startDate;
+    var horizon = opts.horizon == null ? 21 : opts.horizon;
+
+    /* index transactions */
+    var dailySpend = {}, txByDate = {}, lastTx = start;
+    state.transactions.forEach(function (t) {
+      if (!t.date || t.date < start) return;
+      (txByDate[t.date] = txByDate[t.date] || []).push(t);
+      if (t.type === 'expense' && (t.account || 'daily') === 'daily') dailySpend[t.date] = (dailySpend[t.date] || 0) + toC(t.amount);
+      lastTx = max(lastTx, t.date);
+    });
+
+    /* ---- pass 1: allowance & deficit distribution ---- */
+    var ded = {};                                    // dayKey -> [{src, c}]
+    var dedTotal = function (k) { var a = ded[k], s2 = 0; if (a) for (var i = 0; i < a.length; i++) s2 += a[i].c; return s2; };
+    var capacity = function (k) { return Math.max(0, base - floor - dedTotal(k)); };
+    var addDed = function (src) { return function (k, c) { (ded[k] = ded[k] || []).push({ src: src, c: c }); }; };
+
+    var end = max(D.add(today, horizon), lastTx), maxDed = start;
+    var days = [], byKey = {};
+    for (var k = start, guard = 0; (k <= end || k <= maxDed) && guard < 40000; k = D.add(k, 1), guard++) {
+      var deductions = (ded[k] || []).slice(), deducted = dedTotal(k);
+      var available = base - deducted, spent = dailySpend[k] || 0;
+      var day = {
+        key: k, base: base, deductions: deductions, deducted: deducted, available: available, spent: spent,
+        diff: available - spent, deficit: 0, surplus: 0, allocs: [], plan: null, planIsCustom: false,
+        waived: 0, unrecovered: 0, extended: false, fallback: false,
+        isToday: k === today, isFuture: k > today, isPast: k < today
+      };
+      if (spent > available) {
+        day.deficit = spent - available;
+        var custom = state.plans && state.plans[k];
+        day.plan = custom || s.deficit; day.planIsCustom = !!custom;
+        var pt = planTargets(day.plan, k, s);
+        day.fallback = !!pt.fallback;
+        if (pt.targets.length) {
+          var r = allocate(day.deficit, pt.targets, capacity, addDed(k));
+          day.allocs = r.allocs; day.extended = r.extended; day.unrecovered = r.left;
+          r.allocs.forEach(function (a) { maxDed = max(maxDed, a.key); });
+        } else day.waived = day.deficit;
+      } else day.surplus = available - spent;
+      day.status = dayStatus(day, s.alertPct);
+      days.push(day); byKey[k] = day;
+    }
+
+    /* ---- pass 2: real account movements up to today ---- */
+    var bal = {}; ACCOUNTS.forEach(function (a) { bal[a] = toC(s.opening[a]); });
+    var caps = { daily: toC(s.caps.daily), weekly: toC(s.caps.weekly), reserve: toC(s.caps.reserve), commitments: toC(s.commitments.amount) };
+    var move = function (from, to, c) { if (c) { bal[from] -= c; bal[to] += c; } return c; };
+    days.forEach(function (d) {
+      if (d.key > today) return;
+      var f = d.flows = { weeklyIn: 0, commitIn: 0, injected: 0, advance: 0, upDaily: 0, upWeekly: 0 };
+      if (D.dow(d.key) === s.weekStartDay) f.weeklyIn = move('reserve', 'weekly', toC(s.weeklyInjection));
+      var cDay = Math.min(Math.max(1, Math.round(s.commitments.day) || 1), D.daysInMonth(d.key));
+      if (D.dom(d.key) === cDay && caps.commitments > 0) f.commitIn = move(s.commitments.source === 'weekly' ? 'weekly' : 'reserve', 'commitments', caps.commitments);
+      f.injected = move('weekly', 'daily', d.available);
+      (txByDate[d.key] || []).forEach(function (t) {
+        var c = toC(t.amount);
+        if (t.type === 'income') bal[t.account] += c;
+        else if (t.type === 'expense') bal[t.account || 'daily'] -= c;
+        else if (t.type === 'transfer' && t.from !== t.to) move(t.from, t.to, c);
+      });
+      if (d.deficit > 0) f.advance = move('weekly', 'daily', d.deficit);   // overspend fronted now, repaid by future deductions
+      if (bal.daily > caps.daily) f.upDaily = move('daily', 'weekly', bal.daily - caps.daily);
+      if (bal.weekly > caps.weekly) f.upWeekly = move('weekly', 'reserve', bal.weekly - caps.weekly);
+    });
+
+    /* ---- weeks ---- */
+    var weeks = [], wByKey = {};
+    days.forEach(function (d) {
+      var ws = D.weekStart(d.key, s.weekStartDay), w = wByKey[ws];
+      if (!w) {
+        w = wByKey[ws] = { start: ws, end: D.add(ws, 6), available: 0, spent: 0, carriedOut: 0, carriedIn: 0, overDays: 0, days: [],
+          isCurrent: ws <= today && today <= D.add(ws, 6), isFuture: ws > today };
+        weeks.push(w);
+      }
+      w.days.push(d.key); w.available += d.available; w.spent += d.spent;
+      if (d.deficit > 0) w.overDays++;
+      d.allocs.forEach(function (a) { if (a.key > w.end) w.carriedOut += a.c; });
+      d.deductions.forEach(function (x) { if (x.src < w.start) w.carriedIn += x.c; });
+    });
+    weeks.forEach(function (w) {
+      w.net = w.available - w.spent;
+      w.status = dayStatus(w, s.alertPct);
+      w.rating = w.status === 'over' ? 'bad' : w.status === 'warn' ? 'fair' : 'good';
+    });
+
+    /* ---- current month ---- */
+    var mk = today.slice(0, 7), month = { income: 0, expense: 0, net: 0 };
+    state.transactions.forEach(function (t) {
+      if (t.date.slice(0, 7) !== mk) return;
+      if (t.type === 'income') month.income += toC(t.amount);
+      else if (t.type === 'expense') month.expense += toC(t.amount);
+    });
+    month.net = month.income - month.expense;
+
+    return { days: days, byKey: byKey, weeks: weeks, balances: bal, caps: caps, month: month,
+      base: base, floor: floor, today: today, lastActive: max(lastTx, maxDed) };
+  }
+
+  root.FlowEngine = {
+    D: D, ACCOUNTS: ACCOUNTS, ACCOUNT_NAMES: ACCOUNT_NAMES, toC: toC, uid: uid,
+    defaultSettings: defaultSettings, createState: createState, normalizeState: normalizeState, cleanPlan: cleanPlan,
+    planTargets: planTargets, allocate: allocate, compute: compute, dayStatus: dayStatus
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ======================================================================
+     UI
+     ====================================================================== -->
+<script>
+(function () {
+'use strict';
+const E = window.FlowEngine, D = E.D, ACC = E.ACCOUNT_NAMES;
+const KEY = 'tadaffuq.v1';
+const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const dfDM = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dfM = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', timeZone: 'UTC' });
+const dfMs = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'short', timeZone: 'UTC' });
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fm = c => nf.format(c / 100);
+const money = c => `<span class="num">${fm(c)}</span> ر.س`;
+const dayName = k => DAYS_AR[D.dow(k)];
+const fmtDM = k => dfDM.format(D.parse(k));
+const shortD = k => `${+k.slice(8)}/${+k.slice(5, 7)}`;
+const maxK = (a, b) => (a > b ? a : b);
+const clone = o => JSON.parse(JSON.stringify(o));
+const daysWord = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يومًا`;
+const ic = {
+  down: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  warn: '<svg class="i" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>',
+  split: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12h6l4-6h6M14 18h6M10 12l4 6"/></svg>'
+};
+
+/** Parse user-typed amounts: accepts Arabic-Indic digits and ٫ as decimal separator. */
+function parseAmount(str, { allowZero = false, signed = false } = {}) {
+  let s = String(str == null ? '' : str).trim()
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/٫/g, '.').replace(/[,٬\s]/g, '').replace(/[−–]/g, '-');
+  if (!/^-?\d*\.?\d*$/.test(s) || s === '' || s === '-' || s === '.') return NaN;
+  const n = Math.round(parseFloat(s) * 100) / 100;
+  if (!isFinite(n)) return NaN;
+  if (n < 0 && !signed) return NaN;
+  if (n === 0 && !allowZero) return NaN;
+  return n;
+}
+
+/* ---------------- state ---------------- */
+const App = { state: null, res: null, view: 'daily', back: 14, today: D.todayLocal(), firstRun: false,
+  txLimit: 60, txFilter: 'all', prev: new Map(), dayKey: null, planDraft: null, entry: null, scrolled: false };
+
+function load() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
+  if (raw) {
+    try { App.state = E.normalizeState(raw, App.today); return; } catch (e) { setTimeout(() => toast('تعذّرت قراءة البيانات المحفوظة، بدأنا من جديد'), 300); }
+  }
+  App.state = E.createState(App.today); App.firstRun = true;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(App.state)); }
+  catch (e) { toast('تعذّر الحفظ على الجهاز — صدّر نسخة احتياطية'); }
+}
+function recompute() { App.today = D.todayLocal(); App.res = E.compute(App.state, App.today); }
+
+/* ---------------- animated numbers ---------------- */
+function numSpan(id, c, f = 'p') {
+  return `<span class="num" data-id="${id}" data-v="${c}" data-f="${f}">${fmtNum(c, f)}</span>`;
+}
+function fmtNum(c, f) {
+  if (f === 's') return (c > 0 ? '+' : c < 0 ? '−' : '') + fm(Math.abs(c));
+  if (f === 'n') return c > 0 ? '−' + fm(c) : '0';
+  return c < 0 ? '−' + fm(-c) : fm(c);
+}
+function animateNums(root) {
+  const changed = [];
+  $$('.num[data-id]', root).forEach(el => {
+    const id = el.dataset.id, v = +el.dataset.v, p = App.prev.get(id);
+    App.prev.set(id, v);
+    if (p !== undefined && p !== v) changed.push({ el, p, v });
+  });
+  if (reduceMotion || !changed.length) return;
+  const cards = [];
+  changed.forEach(ch => { const card = ch.el.closest('[data-key]') || ch.el.closest('.acct'); if (card && !cards.includes(card)) cards.push(card); ch.card = card; });
+  cards.forEach((card, i) => setTimeout(() => { card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }, Math.min(i, 14) * 70));
+  changed.forEach(({ el, p, v, card }) => {
+    const delay = Math.min(Math.max(cards.indexOf(card), 0), 14) * 70, f = el.dataset.f, t0 = performance.now() + delay, dur = 520;
+    const step = now => {
+      if (!el.isConnected) return;
+      const t = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - t, 3);
+      el.textContent = fmtNum(t >= 1 ? v : Math.round(p + (v - p) * e), f);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    el.textContent = fmtNum(p, f);
+    requestAnimationFrame(step);
+  });
+}
+
+/** Keyed list patch: keeps elements alive so CSS color transitions run between states. */
+function patchList(container, items) {
+  const existing = new Map();
+  $$(':scope > [data-key]', container).forEach(el => existing.set(el.dataset.key, el));
+  let prev = null;
+  items.forEach(it => {
+    let el = existing.get(it.key);
+    if (el) existing.delete(it.key);
+    else { el = document.createElement(it.tag || 'article'); el.dataset.key = it.key; if (it.tag !== 'div') el.tabIndex = 0; }
+    if (el.className !== it.cls) el.className = it.cls;
+    if (el._html !== it.html) { el.innerHTML = it.html; el._html = it.html; }
+    const ref = prev ? prev.nextSibling : container.firstChild;
+    if (el !== ref) container.insertBefore(el, ref);
+    prev = el;
+  });
+  existing.forEach(el => el.remove());
+}
+
+/* ---------------- rendering ---------------- */
+function renderAll() {
+  recompute();
+  renderSummary(); renderDaily(); renderWeekly(); renderTx();
+  if ($('#daySheet').open) renderDaySheet();
+  if ($('#planSheet').open) renderPlanSheet();
+}
+
+function renderSummary() {
+  const r = App.res, m = r.month;
+  $('#netLabel').textContent = 'صافي ' + dfM.format(D.parse(App.today));
+  const net = $('#netValue');
+  net.className = 'net-v ' + (m.net > 0 ? 'good' : m.net < 0 ? 'bad' : '');
+  net.innerHTML = (m.net > 0 ? '<span class="arrow" aria-label="ربح">▲</span>' : m.net < 0 ? '<span class="arrow" aria-label="خسارة">▼</span>' : '')
+    + numSpan('net', m.net, 's') + ' <small>ر.س</small>';
+  $('#netSub').innerHTML = `${m.net > 0 ? 'ربح' : m.net < 0 ? 'خسارة' : 'متعادل'} · دخل ${numSpan('inc', m.income)} · مصروف ${numSpan('exp', m.expense)}`;
+  $('#accts').innerHTML = E.ACCOUNTS.map(a => {
+    const b = r.balances[a], cap = r.caps[a];
+    const pct = cap > 0 ? Math.max(0, Math.min(100, b / cap * 100)) : (b > 0 ? 100 : 0);
+    const cls = b < 0 ? 'neg' : (cap > 0 && b > cap) ? 'over' : '';
+    const note = b < 0 ? 'رصيد سالب' : cap > 0 ? (b > cap ? 'فوق الحد' : `الحد ${fm(cap)}`) : 'بدون حد';
+    return `<div class="acct ${cls}" data-acct="${a}" title="${ACC[a]}: ${fm(b)} ر.س${cap > 0 ? ' — الحد ' + fm(cap) : ''}"><div class="a-top"><span>${ACC[a]}</span><b>${numSpan('a:' + a, b)}</b></div>
+      <div class="meter" role="progressbar" aria-label="${ACC[a]}" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><small>${note}</small></div>`;
+  }).join('');
+  animateNums($('#hdr'));
+}
+
+function dayState(d) {
+  if (d.isFuture && d.spent === 0 && d.status !== 'over') return 'future';
+  return d.status;
+}
+function planLabel(p) {
+  if (!p) return '';
+  switch (p.mode) {
+    case 'next': return 'من اليوم التالي';
+    case 'spread': return `بالتساوي على ${daysWord(+p.days || 1)}`;
+    case 'week': return 'على باقي أيام الأسبوع';
+    case 'manual': return `على ${daysWord((p.dates || []).length || 1)} مختارة`;
+    case 'none': return 'بدون خصم';
+  }
+  return '';
+}
+function planText(d) {
+  if (d.waived) return 'بدون خصم — يتحمله الحساب الأسبوعي';
+  let t = 'يُخصم ' + planLabel(d.plan) + (d.planIsCustom ? '' : ' (الافتراضي)');
+  if (d.fallback) t += ' — لا أيام متبقية فنُقل لليوم التالي';
+  if (d.extended) t += ' · امتد لأيام إضافية بسبب الحد الأدنى';
+  if (d.unrecovered > 0) t += ` · تعذّر توزيع ${fm(d.unrecovered)} ر.س`;
+  return t;
+}
+function groupDeductions(d) {
+  const m = new Map();
+  d.deductions.forEach(x => m.set(x.src, (m.get(x.src) || 0) + x.c));
+  return [...m.entries()];
+}
+
+function dayHtml(d) {
+  const st = dayState(d), k = d.key, alertPct = App.state.settings.alertPct;
+  const pct = d.available > 0 ? Math.min(100, d.spent / d.available * 100) : (d.spent > 0 ? 100 : 0);
+  const tag = d.isToday ? '<em class="tag today">اليوم</em>' : d.isFuture ? '<em class="tag">متوقع</em>' : '';
+  let notes = groupDeductions(d).map(([src, c]) =>
+    `<p class="n ded">${ic.down}<span>خصم ${money(c)} بسبب تجاوز يوم ${dayName(src)} <span class="num">${shortD(src)}</span></span></p>`).join('');
+  if (d.deficit > 0) notes += `<p class="n def">${ic.split}<span>تجاوز بـ ${money(d.deficit)} · ${esc(planText(d))} <button class="link" data-act="plan" data-k="${k}">تعديل التوزيع</button></span></p>`;
+  else if (st === 'warn') notes += `<p class="n alert">${ic.warn}<span>باقي ${money(d.available - d.spent)} لهذا اليوم (${Math.round(d.spent / d.available * 100)}% من المتاح)</span></p>`;
+  else if (d.isToday && d.spent > 0) notes += `<p class="n ok"><span>باقي ${money(d.available - d.spent)} لهذا اليوم</span></p>`;
+  const diffLbl = d.diff < 0 ? 'عجز' : (d.isFuture && d.spent === 0) ? 'الفرق' : 'فائض';
+  const diffCls = d.diff < 0 ? 'bad' : (d.diff > 0 && !(d.isFuture && d.spent === 0)) ? 'good' : '';
+  return `
+    <div class="d-head">
+      <div class="d-date"><b>${dayName(k)}</b><span>${fmtDM(k)}</span>${tag}</div>
+      <div class="d-avail"><small>${d.isFuture ? 'المتاح المتوقع' : 'المتاح الفعلي'}</small><b>${numSpan('d:' + k + ':av', d.available)}</b><em>ر.س</em></div>
+    </div>
+    <div class="meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    <dl class="d-grid">
+      <div><dt>الضخ</dt><dd>${numSpan('d:' + k + ':b', d.base)}</dd></div>
+      <div><dt>الخصم</dt><dd class="${d.deducted ? 'bad' : ''}">${numSpan('d:' + k + ':dd', d.deducted, 'n')}</dd></div>
+      <div><dt>المصروف</dt><dd>${numSpan('d:' + k + ':sp', d.spent)}</dd></div>
+      <div><dt>${diffLbl}</dt><dd class="${diffCls}">${numSpan('d:' + k + ':df', d.diff, 's')}</dd></div>
+    </dl>
+    ${notes ? `<div class="d-notes">${notes}</div>` : ''}`;
+}
+
+function dailyRange() {
+  const s = App.state.settings, r = App.res;
+  const from = maxK(s.startDate, D.add(App.today, -App.back));
+  const to = maxK(D.add(App.today, 14), r.lastActive);
+  return { from, to };
+}
+
+function renderDaily() {
+  const r = App.res, s = App.state.settings, { from, to } = dailyRange();
+  $('#moreDays').hidden = from <= s.startDate;
+  const items = []; let wk = null;
+  r.days.forEach(d => {
+    if (d.key < from || d.key > to) return;
+    const ws = D.weekStart(d.key, s.weekStartDay);
+    if (ws !== wk) {
+      wk = ws;
+      items.push({ key: 'w' + ws, tag: 'div', cls: 'wk-sep', html: `أسبوع ${dayName(ws)} ${shortD(ws)} – ${dayName(D.add(ws, 6))} ${shortD(D.add(ws, 6))}` });
+    }
+    items.push({ key: d.key, cls: `day st-${dayState(d)}${d.isToday ? ' is-today' : ''}`, html: dayHtml(d) });
+  });
+  if (!items.length) {
+    $('#dayList').innerHTML = `<div class="empty">يبدأ النظام في ${fmtDM(s.startDate)}</div>`;
+    return;
+  }
+  if ($('#dayList > .empty')) $('#dayList').innerHTML = '';
+  patchList($('#dayList'), items);
+  animateNums($('#dayList'));
+}
+
+function weekHtml(w) {
+  const s = App.state.settings, st = w.isFuture ? 'future' : w.status;
+  const rate = w.isFuture ? ['none', 'قادم'] : w.rating === 'good' ? ['good', 'جيد'] : w.rating === 'fair' ? ['fair', 'مقبول'] : ['bad', 'سيئ'];
+  const pct = w.available > 0 ? Math.min(100, w.spent / w.available * 100) : (w.spent > 0 ? 100 : 0);
+  let notes = '';
+  if (w.carriedOut > 0) notes += `<p class="n def">${ic.split}<span>رحّل عجز ${money(w.carriedOut)} إلى الأسابيع التالية</span></p>`;
+  if (w.carriedIn > 0) notes += `<p class="n ded">${ic.down}<span>خُصم منه ${money(w.carriedIn)} بسبب تجاوزات أسابيع سابقة</span></p>`;
+  if (w.overDays > 0) notes += `<p class="n"><span>أيام التجاوز: <span class="num">${w.overDays}</span></span></p>`;
+  if (!w.isFuture && w.status === 'warn') notes += `<p class="n alert">${ic.warn}<span>باقي ${money(w.net)} لهذا الأسبوع</span></p>`;
+  const ws = w.start;
+  return `
+    <div class="w-head"><b>${shortD(ws)} – ${shortD(w.end)} <span class="muted" style="font-weight:500;font-size:.82rem">${dayName(ws)} إلى ${dayName(w.end)}</span>${w.isCurrent ? ' <em class="tag today">الحالي</em>' : ''}</b>
+      <span class="rate ${rate[0]}">${rate[1]}</span></div>
+    <div class="meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    <dl class="d-grid w-grid">
+      <div><dt>مجموع المتاح</dt><dd>${numSpan('w:' + ws + ':av', w.available)}</dd></div>
+      <div><dt>المصروف</dt><dd>${numSpan('w:' + ws + ':sp', w.spent)}</dd></div>
+      <div><dt>صافي الأسبوع</dt><dd class="${w.net < 0 ? 'bad' : (w.net > 0 && !w.isFuture) ? 'good' : ''}">${numSpan('w:' + ws + ':n', w.net, 's')}</dd></div>
+    </dl>
+    ${notes ? `<div class="d-notes">${notes}</div>` : ''}`;
+}
+
+function renderWeekly() {
+  const { to } = dailyRange();
+  const weeks = App.res.weeks.filter(w => w.start <= to);
+  if (!weeks.length) { $('#weekList').innerHTML = '<div class="empty">لا توجد أسابيع بعد</div>'; return; }
+  if ($('#weekList > .empty')) $('#weekList').innerHTML = '';
+  patchList($('#weekList'), weeks.map(w => ({ key: w.start, cls: `wk st-${w.isFuture ? 'future' : w.status}${w.isCurrent ? ' is-today' : ''}`, html: weekHtml(w) })));
+  animateNums($('#weekList'));
+}
+
+function txLabel(t) {
+  if (t.note) return esc(t.note);
+  return t.type === 'expense' ? 'مصروف' : t.type === 'income' ? 'دخل' : 'تحويل';
+}
+function txRow(t, showDate) {
+  const sign = t.type === 'expense' ? '−' : t.type === 'income' ? '+' : '';
+  const cls = t.type === 'expense' ? 'bad' : t.type === 'income' ? 'good' : '';
+  const sym = t.type === 'expense' ? '−' : t.type === 'income' ? '+' : '⇄';
+  const where = t.type === 'transfer' ? `${ACC[t.from]} ← ${ACC[t.to]}` : ACC[t.account];
+  return `<button class="tx" data-tx="${esc(t.id)}"><span class="tx-ic ${t.type}">${sym}</span>
+    <span class="tx-main"><b>${txLabel(t)}</b><small>${where}${showDate ? ' · ' + fmtDM(t.date) : ''}</small></span>
+    <span class="tx-amt ${cls}"><span class="num">${sign}${nf.format(t.amount)}</span></span></button>`;
+}
+function sortedTx() {
+  return App.state.transactions.slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created || 0) - (a.created || 0));
+}
+function renderTx() {
+  const all = sortedTx().filter(t => App.txFilter === 'all' || t.type === App.txFilter);
+  const list = all.slice(0, App.txLimit);
+  $('#moreTx').hidden = all.length <= App.txLimit;
+  if (!list.length) { $('#txList').innerHTML = '<div class="empty">لا توجد حركات بعد. اضغط زر + لإضافة أول مصروف.</div>'; return; }
+  let html = '', cur = null;
+  list.forEach(t => {
+    if (t.date !== cur) { if (cur) html += '</div>'; cur = t.date; html += `<div class="tx-group"><h3>${dayName(t.date)} ${fmtDM(t.date)}</h3>`; }
+    html += txRow(t, false);
+  });
+  $('#txList').innerHTML = html + '</div>';
+}
+
+/* ---------------- views ---------------- */
+function setView(v, opts = {}) {
+  App.view = v;
+  $$('.seg[role="tablist"] button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  ['daily', 'weekly', 'tx'].forEach(x => { $('#view-' + x).hidden = x !== v; });
+  if (opts.scrollTo) requestAnimationFrame(() => scrollToKey(opts.scrollTo));
+  else if (v === 'daily') requestAnimationFrame(() => scrollToKey(App.today));
+  else if (v === 'weekly') requestAnimationFrame(() => scrollToKey(D.weekStart(App.today, App.state.settings.weekStartDay), '#weekList'));
+  else window.scrollTo({ top: 0 });
+}
+function scrollToKey(k, list = '#dayList') {
+  const el = $(`${list} [data-key="${k}"]`);
+  if (el) el.scrollIntoView({ block: 'start', behavior: App.scrolled && !reduceMotion ? 'smooth' : 'auto' });
+  App.scrolled = true;
+}
+
+/* ---------------- toast & confirm ---------------- */
+let toastTimer;
+function toast(msg, action) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${msg}</span>` + (action ? `<button type="button">${esc(action.label)}</button>` : '');
+  if (action) t.querySelector('button').onclick = () => { t.classList.remove('show'); action.fn(); };
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), action ? 7000 : 2800);
+}
+function ask(msg, okLabel = 'تأكيد', danger = false) {
+  return new Promise(res => {
+    const dlg = $('#askSheet');
+    $('#askMsg').textContent = msg;
+    const ok = $('#askOk'); ok.textContent = okLabel; ok.className = 'btn ' + (danger ? 'danger' : 'primary');
+    dlg.returnValue = '';
+    dlg.addEventListener('close', () => res(dlg.returnValue === 'ok'), { once: true });
+    dlg.showModal();
+  });
+}
+
+/* ---------------- entry sheet (expense / income / transfer) ---------------- */
+function accountOptions(sel) { return E.ACCOUNTS.map(a => `<option value="${a}"${a === sel ? ' selected' : ''}>${ACC[a]}</option>`).join(''); }
+function setEntryType(type) {
+  App.entry.type = type;
+  $$('#entryType button').forEach(b => b.classList.toggle('on', b.dataset.type === type));
+  $('#fAccountWrap').hidden = type === 'transfer';
+  $('#fTransferWrap').hidden = type !== 'transfer';
+  $('#fAccountLbl').textContent = type === 'income' ? 'إلى حساب' : 'من حساب';
+  const t = App.entry.tx;
+  $('#fAccount').innerHTML = accountOptions(t && t.type === type ? t.account : (type === 'income' ? 'reserve' : 'daily'));
+  $('#entryTitle').textContent = (t ? 'تعديل ' : 'إضافة ') + (type === 'expense' ? 'مصروف' : type === 'income' ? 'دخل' : 'تحويل');
+  $('#fErr').textContent = '';
+}
+function openEntry({ type = 'expense', date = App.today, id = null } = {}) {
+  const tx = id ? App.state.transactions.find(t => t.id === id) : null;
+  App.entry = { type: tx ? tx.type : type, tx };
+  $('#fAmount').value = tx ? tx.amount : '';
+  $('#fNote').value = tx ? tx.note : '';
+  $('#fDate').value = tx ? tx.date : date;
+  $('#fDate').min = App.state.settings.startDate;
+  $('#fFrom').innerHTML = accountOptions(tx && tx.type === 'transfer' ? tx.from : 'weekly');
+  $('#fTo').innerHTML = accountOptions(tx && tx.type === 'transfer' ? tx.to : 'daily');
+  $('#fDelete').hidden = !tx;
+  setEntryType(App.entry.type);
+  $('#entrySheet').showModal();
+  setTimeout(() => $('#fAmount').focus(), 60);
+}
+function submitEntry(e) {
+  e.preventDefault();
+  const type = App.entry.type, amount = parseAmount($('#fAmount').value), date = $('#fDate').value;
+  const err = m => { $('#fErr').textContent = m; };
+  if (isNaN(amount)) return err('أدخل مبلغًا صحيحًا أكبر من صفر');
+  if (!D.valid(date)) return err('اختر تاريخًا صحيحًا');
+  if (date < App.state.settings.startDate) return err('التاريخ قبل تاريخ بدء النظام (' + App.state.settings.startDate + ')');
+  const t = { id: App.entry.tx ? App.entry.tx.id : E.uid(), type, amount, date, note: $('#fNote').value.trim().slice(0, 80),
+    created: App.entry.tx ? App.entry.tx.created : Date.now() };
+  if (type === 'transfer') {
+    t.from = $('#fFrom').value; t.to = $('#fTo').value;
+    if (t.from === t.to) return err('اختر حسابين مختلفين');
+  } else t.account = $('#fAccount').value;
+  const list = App.state.transactions, i = list.findIndex(x => x.id === t.id);
+  if (i >= 0) list[i] = t; else list.push(t);
+  save();
+  $('#entrySheet').close();
+  renderAll();
+  afterChangeFeedback(t);
+}
+function afterChangeFeedback(t) {
+  if (t.type !== 'expense' || t.account !== 'daily') { toast('تم الحفظ'); return; }
+  const d = App.res.byKey[t.date];
+  if (!d) { toast('تم الحفظ'); return; }
+  if (d.deficit > 0) {
+    toast(`تجاوز بـ ${fm(d.deficit)} ر.س — ${esc(planText(d))}`, { label: 'تغيير', fn: () => openPlan(d.key) });
+    if (App.view === 'daily') scrollToKey(d.key);
+  } else if (d.status === 'warn') toast(`باقي ${fm(d.available - d.spent)} ر.س لهذا اليوم`);
+  else toast('تم الحفظ');
+}
+async function deleteEntry() {
+  const tx = App.entry && App.entry.tx; if (!tx) return;
+  if (!await ask('حذف هذه الحركة؟ سيُعاد حساب الأيام.', 'حذف', true)) return;
+  App.state.transactions = App.state.transactions.filter(t => t.id !== tx.id);
+  save(); $('#entrySheet').close(); renderAll(); toast('تم الحذف');
+}
+
+/* ---------------- day sheet ---------------- */
+function openDay(k) { App.dayKey = k; renderDaySheet(); $('#daySheet').showModal(); }
+function renderDaySheet() {
+  const k = App.dayKey, d = App.res.byKey[k];
+  if (!d) { $('#daySheet').close(); return; }
+  const txs = sortedTx().filter(t => t.date === k);
+  const deds = groupDeductions(d).map(([src, c]) => `<div class="kv"><span>بسبب تجاوز ${dayName(src)} <span class="num">${shortD(src)}</span></span><b class="bad">${numSpan('ds:' + k + src, c, 'n')}</b></div>`).join('');
+  let defBox = '';
+  if (d.deficit > 0) {
+    const chips = d.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c)}</b></span>`).join('');
+    defBox = `<div class="box bad"><div class="kv"><span>عجز هذا اليوم</span><b>${money(d.deficit)}</b></div>
+      <p class="hint" style="margin:6px 0">${esc(planText(d))}</p>
+      ${chips ? `<div class="allocs">${chips}</div>` : ''}
+      <div class="actions" style="margin-bottom:10px"><button class="btn small" data-act="plan" data-k="${k}">تعديل التوزيع</button></div></div>`;
+  }
+  $('#dayBody').innerHTML = `
+    <div class="grab"></div>
+    <div class="sheet-h"><h2>${dayName(k)} ${fmtDM(k)}${d.isFuture ? ' <span class="tag">متوقع</span>' : d.isToday ? ' <span class="tag today">اليوم</span>' : ''}</h2><button class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
+    <div class="box">
+      <div class="kv"><span>الضخ الأساسي</span><b>${money(d.base)}</b></div>
+      ${deds || '<div class="kv"><span>الخصم</span><b>0</b></div>'}
+      <div class="kv"><span>المتاح الفعلي</span><b>${money(d.available)}</b></div>
+      <div class="kv"><span>المصروف من اليومي</span><b>${money(d.spent)}</b></div>
+      <div class="kv"><span>${d.diff < 0 ? 'العجز' : 'الفائض'}</span><b class="${d.diff < 0 ? 'bad' : d.diff > 0 ? 'good' : ''}"><span class="num">${fmtNum(d.diff, 's')}</span> ر.س</b></div>
+    </div>
+    ${defBox}
+    <div class="sheet-h" style="margin-top:4px"><h2 style="font-size:1rem">حركات اليوم</h2><button class="btn small primary" data-act="add" data-k="${k}">+ مصروف</button></div>
+    <div class="tx-in-day">${txs.length ? txs.map(t => txRow(t, false)).join('') : '<div class="empty" style="padding:18px">لا حركات في هذا اليوم</div>'}</div>`;
+}
+
+/* ---------------- deficit plan sheet ---------------- */
+function openPlan(k) {
+  const d = App.res.byKey[k]; if (!d || !d.deficit) return;
+  const cur = App.state.plans[k];
+  const p = clone(cur || App.state.settings.deficit);
+  if (!p.days) p.days = App.state.settings.deficit.days || 7;
+  if (!p.dates) p.dates = d.allocs.map(a => a.key);
+  App.planDraft = { key: k, plan: p, custom: !!cur };
+  renderPlanSheet();
+  $('#planSheet').showModal();
+}
+function draftPlan() { return E.cleanPlan(App.planDraft.plan); }
+function renderPlanSheet() {
+  const { key: k, plan } = App.planDraft, s = App.state.settings;
+  const d = App.res.byKey[k]; if (!d) return;
+  // live preview on a temporary copy of the state
+  const tmp = Object.assign({}, App.state, { plans: Object.assign({}, App.state.plans, { [k]: draftPlan() }) });
+  const pd = E.compute(tmp, App.today).byKey[k];
+  const weekLeft = D.diff(k, D.weekEnd(k, s.weekStartDay));
+  const opt = (mode, title, sub, extra = '') => `
+    <label class="opt${plan.mode === mode ? ' on' : ''}"><span class="opt-h"><input type="radio" name="pmode" value="${mode}"${plan.mode === mode ? ' checked' : ''}>${title}</span>
+    ${sub ? `<p>${sub}</p>` : ''}${plan.mode === mode ? extra : ''}</label>`;
+  const spreadX = `<div class="opt-x">${[3, 7, 14].map(n => `<button type="button" class="chip${+plan.days === n ? ' on' : ''}" data-days="${n}">${n}</button>`).join('')}
+    <input type="text" inputmode="numeric" dir="ltr" id="pDays" value="${+plan.days || ''}" aria-label="عدد الأيام"> <span class="muted">يوم</span></div>`;
+  // calendar: from the week of the day, 6 weeks
+  const calStart = D.weekStart(k, s.weekStartDay);
+  let cal = '<div class="cal">' + [0, 1, 2, 3, 4, 5, 6].map(i => `<span class="h">${DAYS_AR[(s.weekStartDay + i) % 7].replace('ال', '')}</span>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const c = D.add(calStart, i), dis = c <= k, sel = (plan.dates || []).includes(c);
+    cal += `<button type="button" data-date="${c}"${dis ? ' disabled' : ''} class="${sel ? 'sel' : ''}"><span class="num">${+c.slice(8)}</span>${(i === 0 || c.slice(8) === '01') ? `<small>${dfMs.format(D.parse(c))}</small>` : ''}</button>`;
+  }
+  cal += '</div>';
+  const chips = pd && pd.allocs.length ? pd.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c)}</b></span>`).join('') : '';
+  let pnote = '';
+  if (pd && pd.waived) pnote = 'لن يُخصم شيء من الأيام القادمة، ويتحمل الحساب الأسبوعي المبلغ.';
+  else if (pd) {
+    if (pd.extended) pnote += `امتد الخصم لأيام إضافية حتى لا ينزل أي يوم عن ${fm(App.res.floor)} ر.س. `;
+    if (pd.fallback) pnote += 'لا توجد أيام متبقية مناسبة فنُقل الخصم لليوم التالي. ';
+    if (pd.unrecovered > 0) pnote += `تعذّر توزيع ${fm(pd.unrecovered)} ر.س. `;
+  }
+  $('#planBody').innerHTML = `
+    <div class="sheet-h"><h2>توزيع عجز ${dayName(k)} ${shortD(k)}</h2><button class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
+    <p class="hint">العجز ${money(d.deficit)}. ${s.minDaily.enabled ? `الحد الأدنى لليوم مفعّل (${fm(App.res.floor)} ر.س).` : 'الحد الأدنى لليوم موقوف — قد يصل متاح اليوم إلى صفر.'}</p>
+    ${opt('next', 'من اليوم التالي فقط', `${dayName(D.add(k, 1))} ${shortD(D.add(k, 1))}`)}
+    ${opt('spread', 'بالتساوي على عدد أيام', 'اختر 3 أو 7 أو 14 أو اكتب العدد', spreadX)}
+    ${opt('week', 'على باقي أيام الأسبوع', weekLeft >= 1 ? `${daysWord(weekLeft)} حتى ${dayName(D.weekEnd(k, s.weekStartDay))}` : 'هذا آخر يوم في الأسبوع — سيُنقل لليوم التالي')}
+    ${opt('manual', 'أيام محددة من التقويم', 'اضغط على الأيام التي تريد الخصم منها', cal)}
+    ${opt('none', 'بدون خصم', 'يتحمله الحساب الأسبوعي ولا تتأثر الأيام القادمة')}
+    <div class="preview"><h4>المعاينة</h4>${chips ? `<div class="allocs">${chips}</div>` : ''}${pnote ? `<p class="hint" style="margin:0">${pnote}</p>` : ''}</div>
+    <div class="actions">
+      <button class="btn primary" type="button" data-act="psave">حفظ لهذا اليوم</button>
+      ${App.planDraft.custom ? '<button class="btn" type="button" data-act="preset">العودة للافتراضي</button>' : ''}
+    </div>`;
+}
+function onPlanEvent(e) {
+  const P = App.planDraft; if (!P) return;
+  const t = e.target;
+  if (e.type === 'change' && t.name === 'pmode') {
+    P.plan.mode = t.value;
+    if (t.value === 'spread' && !P.plan.days) P.plan.days = 7;
+    return renderPlanSheet();
+  }
+  if (e.type === 'change' && t.id === 'pDays') {
+    const n = Math.round(parseAmount(t.value));
+    if (n >= 1 && n <= 365) P.plan.days = n; return renderPlanSheet();
+  }
+  if (e.type !== 'click') return;
+  const b = t.closest('button'); if (!b) return;
+  if (b.dataset.days) { P.plan.days = +b.dataset.days; return renderPlanSheet(); }
+  if (b.dataset.date) {
+    const ds = P.plan.dates || (P.plan.dates = []), i = ds.indexOf(b.dataset.date);
+    if (i >= 0) ds.splice(i, 1); else ds.push(b.dataset.date);
+    return renderPlanSheet();
+  }
+  if (b.dataset.act === 'psave') {
+    const p = draftPlan();
+    if (p.mode === 'manual' && !p.dates.length) { toast('اختر يومًا واحدًا على الأقل من التقويم'); return; }
+    App.state.plans[P.key] = p; save(); $('#planSheet').close(); renderAll();
+    toast('تم تحديث التوزيع وإعادة الحساب');
+  }
+  if (b.dataset.act === 'preset') {
+    delete App.state.plans[P.key]; save(); $('#planSheet').close(); renderAll();
+    toast('عاد التوزيع للطريقة الافتراضية');
+  }
+}
+
+/* ---------------- settings ---------------- */
+const getPath = (o, p) => p.split('.').reduce((a, k) => a && a[k], o);
+const setPath = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+function fillSettings() {
+  const s = App.state.settings;
+  $$('#settingsForm [data-path]').forEach(el => {
+    const v = getPath(s, el.dataset.path);
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+  });
+  $('#defDaysWrap').hidden = s.deficit.mode !== 'spread';
+}
+function onSettingChange(e) {
+  const el = e.target, path = el.dataset.path; if (!path) return;
+  let v;
+  if (el.type === 'checkbox') v = el.checked;
+  else if (el.dataset.kind === 'num') {
+    v = parseAmount(el.value, { allowZero: true, signed: !!el.dataset.signed });
+    if (isNaN(v)) { toast('قيمة غير صالحة'); el.value = getPath(App.state.settings, path); return; }
+  } else if (el.dataset.kind === 'int') {
+    v = Math.round(parseAmount(el.value, { allowZero: true }));
+    const mn = el.dataset.min != null ? +el.dataset.min : -Infinity, mx = el.dataset.max != null ? +el.dataset.max : Infinity;
+    if (isNaN(v) || v < mn || v > mx) { toast('قيمة غير صالحة'); el.value = getPath(App.state.settings, path); return; }
+  } else v = el.value;
+  if (path === 'startDate' && !D.valid(v)) { toast('تاريخ غير صالح'); el.value = App.state.settings.startDate; return; }
+  setPath(App.state.settings, path, v);
+  save();
+  if (path === 'theme') applyTheme();
+  fillSettings();
+  renderAll();
+  toast(path === 'theme' ? 'تم تغيير المظهر' : 'تم التحديث وإعادة حساب الأيام');
+}
+function applyTheme() {
+  const t = App.state.settings.theme;
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  App.state.settings.theme = dark ? 'light' : 'dark';
+  save(); applyTheme();
+}
+function exportData() {
+  const data = Object.assign({ app: 'tadaffuq', exportedAt: new Date().toISOString() }, App.state);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `tadaffuq-${App.today}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast('تم تصدير النسخة الاحتياطية');
+}
+function importData(file) {
+  const r = new FileReader();
+  r.onload = async () => {
+    let st;
+    try { st = E.normalizeState(JSON.parse(r.result), App.today); }
+    catch (e) { toast('الملف غير صالح أو ليس نسخة من تدفّق'); return; }
+    if (!await ask(`استيراد ${st.transactions.length} حركة؟ ستُستبدل البيانات الحالية.`, 'استيراد')) return;
+    App.state = st; save(); applyTheme(); fillSettings(); App.prev.clear(); renderAll(); toast('تم الاستيراد');
+  };
+  r.onerror = () => toast('تعذّرت قراءة الملف');
+  r.readAsText(file);
+}
+
+/* ---------------- onboarding ---------------- */
+function openOnboard() {
+  const s = App.state.settings;
+  $('#obStart').value = s.startDate;
+  $('#obDaily').value = s.opening.daily; $('#obWeekly').value = s.opening.weekly;
+  $('#obReserve').value = s.opening.reserve; $('#obCommit').value = s.opening.commitments;
+  $('#obCommitAmt').value = s.commitments.amount;
+  $('#onboardSheet').showModal();
+}
+function submitOnboard(e) {
+  e.preventDefault();
+  const s = App.state.settings, start = $('#obStart').value;
+  const vals = ['obDaily', 'obWeekly', 'obReserve', 'obCommit', 'obCommitAmt'].map(id => parseAmount($('#' + id).value || '0', { allowZero: true, signed: id !== 'obCommitAmt' }));
+  if (!D.valid(start)) { $('#obErr').textContent = 'اختر تاريخ بدء صحيحًا'; return; }
+  if (vals.some(isNaN)) { $('#obErr').textContent = 'تحقق من المبالغ'; return; }
+  s.startDate = start;
+  [s.opening.daily, s.opening.weekly, s.opening.reserve, s.opening.commitments, s.commitments.amount] = vals;
+  App.firstRun = false; save(); $('#onboardSheet').close(); renderAll(); setView('daily');
+}
+
+/* ---------------- events ---------------- */
+function bind() {
+  $('#fab').onclick = () => openEntry({ type: 'expense' });
+  $('#btnSettings').onclick = () => { fillSettings(); $('#settingsSheet').showModal(); };
+  $('#btnTheme').onclick = toggleTheme;
+  $$('.seg[role="tablist"] button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('#moreDays').onclick = () => { App.back += 14; renderDaily(); renderWeekly(); };
+  $('#moreTx').onclick = () => { App.txLimit += 60; renderTx(); };
+  $('#txFilter').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; App.txFilter = b.dataset.f; $$('#txFilter .chip').forEach(c => c.classList.toggle('on', c === b)); renderTx(); };
+  $$('[data-new]').forEach(b => b.onclick = () => openEntry({ type: b.dataset.new }));
+  $('#entryType').onclick = e => { const b = e.target.closest('[data-type]'); if (b) setEntryType(b.dataset.type); };
+  $('#entryForm').onsubmit = submitEntry;
+  $('#fDelete').onclick = deleteEntry;
+  $('#onboardForm').onsubmit = submitOnboard;
+  $('#settingsForm').addEventListener('change', onSettingChange);
+  $('#btnExport').onclick = exportData;
+  $('#btnImport').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ''; };
+  $('#btnReset').onclick = async () => {
+    if (!await ask('مسح كل البيانات والإعدادات من هذا الجهاز؟ لا يمكن التراجع. صدّر نسخة احتياطية أولًا.', 'مسح الكل', true)) return;
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    location.reload();
+  };
+  $('#planSheet').addEventListener('click', onPlanEvent);
+  $('#planSheet').addEventListener('change', onPlanEvent);
+
+  // list interactions (delegated)
+  const listClick = e => {
+    const act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'plan') { e.stopPropagation(); openPlan(act.dataset.k); return; }
+    const card = e.target.closest('.day[data-key]');
+    if (card) openDay(card.dataset.key);
+  };
+  $('#dayList').addEventListener('click', listClick);
+  $('#dayList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.day')) openDay(e.target.dataset.key); });
+  $('#weekList').addEventListener('click', e => {
+    const card = e.target.closest('.wk[data-key]'); if (!card) return;
+    const ws = card.dataset.key;
+    const need = D.diff(ws, App.today);
+    if (need > App.back) App.back = need + 1;
+    renderDaily();
+    setView('daily', { scrollTo: maxK(ws, App.state.settings.startDate) });
+  });
+  $('#txList').addEventListener('click', e => { const b = e.target.closest('[data-tx]'); if (b) openEntry({ id: b.dataset.tx }); });
+  $('#daySheet').addEventListener('click', e => {
+    const b = e.target.closest('[data-act],[data-tx]'); if (!b) return;
+    if (b.dataset.tx) openEntry({ id: b.dataset.tx });
+    else if (b.dataset.act === 'plan') openPlan(b.dataset.k);
+    else if (b.dataset.act === 'add') openEntry({ type: 'expense', date: b.dataset.k });
+  });
+
+  // generic sheet behaviour: close buttons + tap on backdrop
+  $$('dialog.sheet').forEach(dlg => {
+    dlg.addEventListener('click', e => {
+      if (e.target.closest('[data-close]')) { dlg.close(); return; }
+      if (e.target === dlg && dlg.id !== 'onboardSheet') dlg.close('cancel');
+    });
+    if (dlg.id === 'onboardSheet') dlg.addEventListener('cancel', e => e.preventDefault());
+  });
+
+  // keep header height in sync for scroll offsets
+  const hdr = $('#hdr');
+  const setH = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
+  if ('ResizeObserver' in window) new ResizeObserver(setH).observe(hdr); else setH();
+
+  // day rollover
+  const tick = () => { if (D.todayLocal() !== App.today) renderAll(); };
+  setInterval(tick, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+}
+
+/* ---------------- boot ---------------- */
+load();
+applyTheme();
+bind();
+renderAll();
+setView('daily');
+if (App.firstRun) openOnboard();
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+window.__tadaffuq = App; // for debugging from the console
+})();
+</script>
+</body>
+</html>
