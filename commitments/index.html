@@ -1,0 +1,1454 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>التزاماتي</title>
+<meta name="description" content="سجّل التزاماتك الشهرية والسنوية واعرف كم تحتاج أن تدّخر كل شهر">
+<meta name="theme-color" content="#f4f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121518" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="التزاماتي">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#f4f5f2; --card:#ffffff; --card-2:#f8f9f7; --line:#e3e6e1; --line-2:#d3d8d1;
+  --text:#1c2321; --muted:#68716d; --faint:#97a09b;
+  --accent:#2d6a7a; --accent-soft:#e3eef0; --on-accent:#ffffff;
+  --ok:#2f8a59; --ok-soft:#e3f2e9;
+  --warn:#b86a0c; --warn-soft:#fbefdc;
+  --bad:#c03a2b; --bad-soft:#fbe6e3;
+  --opt:#6b5ca5; --opt-soft:#eeebf7;
+  --shadow:0 1px 2px rgba(20,30,25,.05), 0 6px 20px rgba(20,30,25,.05);
+  --radius:16px;
+  --nav-h:64px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121518; --card:#1a1e22; --card-2:#20252a; --line:#2a3036; --line-2:#363d44;
+    --text:#e8ecea; --muted:#9aa4a0; --faint:#6e7874;
+    --accent:#7cbccb; --accent-soft:#1d3238; --on-accent:#0e1a1d;
+    --ok:#5cc28a; --ok-soft:#183126;
+    --warn:#eba24a; --warn-soft:#3a2b17;
+    --bad:#f07766; --bad-soft:#3d1f1b;
+    --opt:#ada2e3; --opt-soft:#2a2640;
+    --shadow:none;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121518; --card:#1a1e22; --card-2:#20252a; --line:#2a3036; --line-2:#363d44;
+  --text:#e8ecea; --muted:#9aa4a0; --faint:#6e7874;
+  --accent:#7cbccb; --accent-soft:#1d3238; --on-accent:#0e1a1d;
+  --ok:#5cc28a; --ok-soft:#183126;
+  --warn:#eba24a; --warn-soft:#3a2b17;
+  --bad:#f07766; --bad-soft:#3d1f1b;
+  --opt:#ada2e3; --opt-soft:#2a2640;
+  --shadow:none;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box; letter-spacing:0}
+html{-webkit-text-size-adjust:100%; text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"IBM Plex Sans Arabic","Noto Sans Arabic","Segoe UI","SF Arabic","Geeza Pro",Tahoma,system-ui,sans-serif;
+  font-size:16px; line-height:1.5; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
+}
+.num, input[type=number], .money{font-variant-numeric:tabular-nums}
+button, input, select, textarea{font:inherit; color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:8px}
+h1,h2,h3{margin:0; font-weight:700; line-height:1.35}
+.wrap{max-width:720px; margin:0 auto; padding:0 16px}
+
+/* ---------- header ---------- */
+.top{position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:saturate(1.4) blur(10px); -webkit-backdrop-filter:saturate(1.4) blur(10px);
+  padding-top:env(safe-area-inset-top)}
+.top .wrap{display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:58px}
+.brand{display:flex; align-items:center; gap:10px; min-width:0}
+.brand-mark{width:32px; height:32px; border-radius:10px; background:var(--accent); color:var(--on-accent); display:grid; place-items:center; flex:none}
+.brand h1{font-size:19px}
+.today{font-size:12.5px; color:var(--muted); text-align:end; line-height:1.35}
+
+/* ---------- views ---------- */
+.view{display:none; animation:fadeIn .25s ease}
+.view.on{display:block}
+@keyframes fadeIn{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
+.section-h{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:24px 2px 10px}
+.section-h h2{font-size:16px}
+.section-h .hint{font-size:13px; color:var(--muted)}
+
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px}
+.lbl{font-size:13px; color:var(--muted)}
+.cur{font-size:.6em; color:var(--muted); font-weight:500; margin-inline-start:4px}
+
+/* attention note */
+.attn{display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:14px; margin:8px 0 12px;
+  background:var(--warn-soft); color:var(--warn); font-weight:600; font-size:14.5px; border:0; width:100%; text-align:start}
+.attn.bad{background:var(--bad-soft); color:var(--bad)}
+.attn.good{background:var(--ok-soft); color:var(--ok)}
+.attn svg{flex:none}
+.attn .go{margin-inline-start:auto; font-size:13px; font-weight:500; opacity:.85}
+
+/* hero */
+.hero{padding:18px 18px 16px}
+.hero .big{font-size:40px; font-weight:700; line-height:1.15; margin:4px 0 2px}
+.split{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px}
+.split > div{background:var(--card-2); border-radius:12px; padding:10px 12px; border:1px solid var(--line)}
+.split .v{font-size:19px; font-weight:700; margin-top:2px}
+.dot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-inline-end:6px; vertical-align:middle}
+.dot.ess{background:var(--accent)} .dot.opt{background:var(--opt)}
+.ratio{display:flex; height:6px; border-radius:6px; overflow:hidden; margin-top:12px; background:var(--line)}
+.ratio i{display:block; height:100%; transition:width .5s ease}
+.ratio .e{background:var(--accent)} .ratio .o{background:var(--opt)}
+.subnote{font-size:12.5px; color:var(--muted); margin-top:10px}
+
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px}
+.stat .v{font-size:22px; font-weight:700; margin-top:4px; line-height:1.25}
+.stat .s{font-size:12.5px; color:var(--muted); margin-top:4px}
+.bar{height:8px; background:var(--line); border-radius:8px; overflow:hidden; margin-top:10px}
+.bar i{display:block; height:100%; background:var(--accent); border-radius:8px; transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.st-ready .bar i, .bar.ok i{background:var(--ok)}
+.st-warn .bar i, .bar.warn i{background:var(--warn)}
+.st-danger .bar i, .bar.bad i{background:var(--bad)}
+
+/* compact rows (home lists) */
+.rows{display:flex; flex-direction:column; gap:8px}
+.mini{display:flex; align-items:center; gap:12px; padding:12px 14px; background:var(--card); border:1px solid var(--line);
+  border-radius:14px; width:100%; text-align:start; border-inline-start:4px solid var(--line-2)}
+.mini .t{flex:1; min-width:0}
+.mini .n{font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; unicode-bidi:plaintext; text-align:start}
+.mini .m{font-size:12.5px; color:var(--muted)}
+.mini .a{text-align:end; font-weight:700; white-space:nowrap}
+.mini .a small{display:block; font-weight:500; font-size:12px}
+.empty{padding:18px; text-align:center; color:var(--muted); font-size:14px; background:var(--card); border:1px dashed var(--line-2); border-radius:14px}
+
+.st-ok{border-inline-start-color:var(--line-2)}
+.st-ready{border-inline-start-color:var(--ok)}
+.st-warn{border-inline-start-color:var(--warn)}
+.st-danger{border-inline-start-color:var(--bad)}
+.st-paused{border-inline-start-color:var(--faint); opacity:.72}
+
+.pill{display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; white-space:nowrap; line-height:1.6}
+.pill.ok{background:var(--ok-soft); color:var(--ok)}
+.pill.warn{background:var(--warn-soft); color:var(--warn)}
+.pill.bad{background:var(--bad-soft); color:var(--bad)}
+.pill.muted{background:var(--card-2); color:var(--muted); border:1px solid var(--line)}
+.pill.opt{background:var(--opt-soft); color:var(--opt)}
+.pill.acc{background:var(--accent-soft); color:var(--accent)}
+.up{color:var(--bad)} .down{color:var(--ok)}
+
+/* ---------- list ---------- */
+.toolbar{display:flex; flex-direction:column; gap:10px; margin:8px 0 14px}
+.seg{display:flex; background:var(--card-2); border:1px solid var(--line); border-radius:12px; padding:3px; gap:2px}
+.seg button{flex:1; border:0; background:transparent; padding:8px 6px; border-radius:9px; font-size:14px; color:var(--muted); min-height:38px; white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--card); color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.filters{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.chips{display:flex; gap:8px; flex-wrap:wrap}
+.chip{border:1px solid var(--line-2); background:var(--card); border-radius:999px; padding:6px 14px; font-size:14px; min-height:36px}
+.chip[aria-pressed="true"]{background:var(--opt-soft); border-color:transparent; color:var(--opt); font-weight:600}
+.chip.acc[aria-pressed="true"]{background:var(--accent-soft); color:var(--accent)}
+select, input[type=text], input[type=number], input[type=date], input:not([type]), textarea{
+  width:100%; min-height:44px; padding:9px 12px; background:var(--card); border:1px solid var(--line-2); border-radius:12px; font-size:16px}
+select{appearance:none; -webkit-appearance:none; padding-inline-end:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:left 12px center}
+textarea{min-height:70px; resize:vertical; unicode-bidi:plaintext}
+input[dir=ltr]{text-align:end}
+input[type=date]{text-align:end; min-width:0; max-width:100%; display:block; -webkit-appearance:none; appearance:none}
+input[type=date]::-webkit-date-and-time-value{text-align:end}
+
+.banner{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:12px 14px; border-radius:14px; background:var(--opt-soft); color:var(--opt); font-size:14px; margin-bottom:12px}
+.banner b{font-weight:700}
+
+.items{display:flex; flex-direction:column; gap:10px}
+.item{background:var(--card); border:1px solid var(--line); border-inline-start-width:4px; border-radius:var(--radius); padding:14px 14px 12px; box-shadow:var(--shadow);
+  cursor:pointer; transition:transform .15s ease, border-color .2s}
+.item:active{transform:scale(.99)}
+.item .r1{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.item .name{font-weight:700; font-size:16.5px; flex:1 1 auto; min-width:0; unicode-bidi:plaintext; text-align:start}
+.item .r2{display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-top:10px}
+.item .need{font-size:24px; font-weight:700; line-height:1.2}
+.item .need.zero{color:var(--ok)}
+.item .meta{text-align:end; font-size:13px; color:var(--muted); line-height:1.6}
+.item .meta b{color:var(--text); font-weight:600}
+.item .r3{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; color:var(--muted); flex-wrap:wrap}
+.item .badges{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px}
+.tag{font-size:12px; color:var(--muted); background:var(--card-2); border:1px solid var(--line); border-radius:8px; padding:1px 8px; white-space:nowrap}
+.inline-act{display:flex; gap:8px; margin-top:10px}
+.btn-s{border:1px solid var(--line-2); background:var(--card-2); border-radius:10px; padding:7px 12px; font-size:13.5px; min-height:38px}
+.btn-s.opt{background:var(--opt-soft); border-color:transparent; color:var(--opt); font-weight:600}
+
+/* ---------- 12 months ---------- */
+.plan-head{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0 14px}
+.month{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:8px}
+.month.heavy{border-color:color-mix(in srgb, var(--warn) 55%, var(--line)); background:color-mix(in srgb, var(--warn-soft) 55%, var(--card))}
+.month .mh{display:flex; justify-content:space-between; align-items:center; gap:8px}
+.month .mn{font-weight:700}
+.month .mn small{display:block; font-weight:500; color:var(--muted); font-size:12.5px; line-height:1.3}
+.month .mh{align-items:flex-start}
+.month .mh > div:last-child{display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end}
+.month .mt{font-weight:700; font-size:17px; white-space:nowrap}
+.month .mbar{height:6px; border-radius:6px; background:var(--line); margin-top:8px; overflow:hidden}
+.month .mbar i{display:block; height:100%; background:var(--accent); border-radius:6px; transition:width .5s ease}
+.month.heavy .mbar i{background:var(--warn)}
+.month .avgline{position:relative}
+.month ul{list-style:none; padding:0; margin:8px 0 0; display:flex; flex-direction:column; gap:4px}
+.month li{display:flex; justify-content:space-between; gap:10px; font-size:13.5px; color:var(--muted)}
+.month li span:first-child{unicode-bidi:plaintext; text-align:start; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.month li b{color:var(--text); font-weight:600; white-space:nowrap}
+.month li.od{color:var(--bad)}
+.month .none{font-size:13px; color:var(--faint); margin-top:6px}
+
+/* ---------- settings ---------- */
+.set-group{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; margin-bottom:14px}
+.set-row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:0}
+.set-row .d{font-size:12.5px; color:var(--muted)}
+.set-row.col{flex-direction:column; align-items:stretch}
+.set-row input[type=number]{width:96px; flex:none; text-align:center}
+.switch{position:relative; width:50px; height:30px; flex:none}
+.switch input{position:absolute; inset:0; opacity:0; margin:0; cursor:pointer}
+.switch span{position:absolute; inset:0; background:var(--line-2); border-radius:30px; transition:background .2s; pointer-events:none}
+.switch span::after{content:""; position:absolute; top:3px; inset-inline-start:3px; width:24px; height:24px; background:#fff; border-radius:50%; transition:transform .2s; box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch input:checked + span{background:var(--accent)}
+.switch input:checked + span::after{transform:translateX(-20px)}
+.btn-row{display:flex; gap:8px; flex-wrap:wrap}
+
+/* ---------- buttons ---------- */
+.btn{border:1px solid var(--line-2); background:var(--card); border-radius:12px; padding:10px 16px; min-height:44px; font-weight:600; font-size:15px;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px}
+.btn.primary{background:var(--accent); color:var(--on-accent); border-color:transparent}
+.btn.ok{background:var(--ok); color:#fff; border-color:transparent}
+.btn.danger{color:var(--bad); border-color:color-mix(in srgb, var(--bad) 40%, var(--line))}
+.btn.ghost{background:transparent}
+.btn.block{width:100%}
+
+/* ---------- FAB & nav ---------- */
+.fab{position:fixed; inset-inline-end:max(16px, calc((100vw - 720px) / 2 + 16px)); bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px); z-index:30;
+  width:58px; height:58px; border-radius:18px; border:0; background:var(--accent); color:var(--on-accent);
+  box-shadow:0 6px 20px rgba(0,0,0,.18); display:grid; place-items:center; transition:transform .15s}
+.fab:active{transform:scale(.94)}
+.tabs{position:fixed; inset-inline:0; bottom:0; z-index:25; background:color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom)}
+.tabs .wrap{display:grid; grid-template-columns:repeat(4,1fr); height:var(--nav-h); padding:0 8px}
+.tabs button{border:0; background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:12px; color:var(--muted); position:relative}
+.tabs .cnt[hidden]{display:none}
+.tabs button[aria-current="page"]{color:var(--accent); font-weight:700}
+.tabs .cnt{position:absolute; top:7px; inset-inline-start:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--bad); color:#fff; font-size:11px; display:grid; place-items:center; font-weight:700}
+
+/* ---------- dialogs (bottom sheets) ---------- */
+dialog{border:0; padding:0; background:var(--card); color:var(--text); width:100%; max-width:560px; max-height:92vh; max-height:92dvh;
+  margin:auto auto 0; border-radius:22px 22px 0 0; box-shadow:0 -8px 40px rgba(0,0,0,.2); overflow:hidden}
+dialog[open]{animation:sheetUp .28s cubic-bezier(.2,.8,.2,1)}
+dialog::backdrop{background:rgba(10,15,14,.42); animation:fadeIn .2s}
+@keyframes sheetUp{from{transform:translateY(40px); opacity:.4} to{transform:none; opacity:1}}
+@media (min-width:640px){ dialog{margin:auto; border-radius:22px} }
+.sheet{display:flex; flex-direction:column; max-height:inherit}
+.sheet-h{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px 10px; border-bottom:1px solid var(--line)}
+.sheet-h h3{font-size:17px; unicode-bidi:plaintext}
+.sheet-b{padding:14px 18px; overflow-y:auto; overscroll-behavior:contain}
+.sheet-f{display:flex; gap:8px; padding:12px 18px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card)}
+.sheet-f .btn{flex:1}
+.x{width:40px; height:40px; border-radius:12px; border:0; background:var(--card-2); display:grid; place-items:center; flex:none}
+.field{margin-bottom:12px}
+.field > label, .field > .flabel{display:block; font-size:13.5px; color:var(--muted); margin-bottom:5px; font-weight:500}
+.field .err{display:none; color:var(--bad); font-size:12.5px; margin-top:4px}
+.field.invalid .err{display:block}
+.field.invalid input{border-color:var(--bad)}
+.row2f{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.row2f > *{min-width:0}
+details.more{border:1px solid var(--line); border-radius:12px; padding:0 12px; margin:4px 0 12px}
+details.more summary{padding:12px 0; cursor:pointer; color:var(--accent); font-weight:600; font-size:14.5px; list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"＋"; margin-inline-end:6px}
+details.more[open] summary::before{content:"－"}
+.preview{display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--accent-soft); color:var(--accent); border-radius:12px; padding:10px 14px; font-size:14px}
+.preview b{font-size:18px}
+
+/* detail sheet */
+.kv{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0}
+.kv > div{background:var(--card-2); border:1px solid var(--line); border-radius:12px; padding:10px 12px}
+.kv .v{font-weight:700; font-size:16.5px; margin-top:2px}
+.kv .s{font-size:12px; color:var(--muted)}
+.callout{border-radius:12px; padding:10px 12px; font-size:14px; margin:8px 0}
+.callout.warn{background:var(--warn-soft); color:var(--warn)}
+.callout.bad{background:var(--bad-soft); color:var(--bad)}
+.callout.ok{background:var(--ok-soft); color:var(--ok)}
+.callout.info{background:var(--accent-soft); color:var(--accent)}
+.acts{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0}
+.depo{display:flex; gap:8px; margin-top:8px}
+.depo input{flex:1}
+.hist{list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:6px}
+.hist li{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; font-size:14px}
+.hist li .t{flex:1; min-width:0}
+.hist li .s{font-size:12.5px; color:var(--muted)}
+.icon-btn{width:38px; height:38px; border-radius:10px; border:1px solid var(--line); background:var(--card-2); display:grid; place-items:center; flex:none}
+.note{white-space:pre-wrap; unicode-bidi:plaintext; text-align:start; color:var(--muted); font-size:14px; margin-top:6px}
+.h3s{font-size:14.5px; margin:18px 0 8px}
+
+/* toast */
+.toast{position:fixed; inset-inline:16px; bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 86px); z-index:60; display:flex; justify-content:center; pointer-events:none}
+.toast div{background:var(--text); color:var(--bg); padding:10px 16px; border-radius:12px; font-size:14px; box-shadow:0 6px 20px rgba(0,0,0,.2);
+  opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; max-width:480px}
+.toast.on div{opacity:1; transform:none}
+
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+.muted{color:var(--muted)}
+.mt8{margin-top:8px}
+bdi{unicode-bidi:isolate}
+
+@media (max-width:360px){
+  .hero .big{font-size:34px}
+  .stat .v{font-size:19px}
+  .item .need{font-size:21px}
+}
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{animation-duration:.01ms !important; transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15.5l2.2 2 4.8-4.5"/></svg>
+      </div>
+      <h1>التزاماتي</h1>
+    </div>
+    <div class="today" id="today"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="view on" id="v-home" aria-label="الرئيسية"></section>
+  <section class="view" id="v-list" aria-label="الالتزامات"></section>
+  <section class="view" id="v-plan" aria-label="جدول 12 شهرًا"></section>
+  <section class="view" id="v-settings" aria-label="الإعدادات"></section>
+</main>
+
+<button class="fab" id="fab" aria-label="إضافة التزام جديد">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<nav class="tabs" aria-label="التنقل">
+  <div class="wrap">
+    <button data-view="home" aria-current="page">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+      الرئيسية
+    </button>
+    <button data-view="list">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+      الالتزامات<span class="cnt" id="attn-count" hidden></span>
+    </button>
+    <button data-view="plan">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h3M14 13h3M7 17h3M14 17h3"/></svg>
+      12 شهرًا
+    </button>
+    <button data-view="settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      الإعدادات
+    </button>
+  </div>
+</nav>
+
+<dialog id="dlg-form" aria-labelledby="form-title"></dialog>
+<dialog id="dlg-item" aria-label="تفاصيل الالتزام"></dialog>
+<dialog id="dlg-pay" aria-labelledby="pay-title"></dialog>
+<dialog id="dlg-confirm" aria-labelledby="cf-title"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"><div></div></div>
+<input type="file" id="import-file" accept=".json,application/json" hidden>
+
+<script id="engine">
+/* =====================================================================
+   CommitEngine — pure calculation logic (no DOM). Tested in
+   tests/commitments-engine.test.js. Dates are 'YYYY-MM-DD' strings.
+   ===================================================================== */
+const CommitEngine = (() => {
+  'use strict';
+  const pad = n => String(n).padStart(2, '0');
+
+  /* ---------- dates (calendar math in UTC, no time-zone drift) ---------- */
+  const D = {
+    parse(k) { const [y, m, d] = k.split('-').map(Number); return { y, m, d }; },
+    key(y, m, d) { return `${y}-${pad(m)}-${pad(d)}`; },
+    daysInMonth(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }, // m is 1-based
+    toDays(k) { const { y, m, d } = D.parse(k); return Date.UTC(y, m - 1, d) / 864e5; },
+    fromDays(n) { const t = new Date(n * 864e5); return D.key(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()); },
+    addDays(k, n) { return D.fromDays(D.toDays(k) + n); },
+    diff(a, b) { return D.toDays(b) - D.toDays(a); }, // days from a to b
+    // anchorDay keeps "the 31st" stable: Jan 31 → Feb 28 → Mar 31
+    addMonths(k, n, anchorDay) {
+      const { y, m, d } = D.parse(k);
+      const t = y * 12 + (m - 1) + n;
+      const ny = Math.floor(t / 12), nm = (t % 12 + 12) % 12 + 1;
+      return D.key(ny, nm, Math.min(anchorDay || d, D.daysInMonth(ny, nm)));
+    },
+    monthStart(k) { const { y, m } = D.parse(k); return D.key(y, m, 1); },
+    monthIndex(k) { const { y, m } = D.parse(k); return y * 12 + (m - 1); },
+    today() { const t = new Date(); return D.key(t.getFullYear(), t.getMonth() + 1, t.getDate()); },
+    valid(k) { return typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && D.fromDays(D.toDays(k)) === k; },
+  };
+
+  /* ---------- constants ---------- */
+  const CATEGORIES = { housing: 'سكن', car: 'سيارة', insurance: 'تأمين', subs: 'اشتراكات', gov: 'رسوم حكومية', other: 'أخرى' };
+  const CYCLES = { 1: 'شهري', 2: 'كل شهرين', 3: 'ربع سنوي', 6: 'نصف سنوي', 12: 'سنوي' };
+  const DEFAULT_SETTINGS = { defaultMethod: 'due', warnDays: 14, urgentDays: 7, heavyPct: 25, showHijri: true, theme: 'auto' };
+
+  /* ---------- numbers ---------- */
+  const round2 = v => Math.round((+v + Number.EPSILON) * 100) / 100;
+  const round1 = v => Math.round((+v + Number.EPSILON) * 10) / 10;
+  // monthly requirements round UP to the halala so saving never falls short
+  const ceil2 = v => Math.ceil(round2(v * 100) - 1e-9) / 100;
+  const clampInt = (v, lo, hi, def) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+  const sum = (arr, f) => round2(arr.reduce((s, x) => s + f(x), 0));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  function cycleLabel(c) { return CYCLES[c] || `كل ${c} ${c <= 10 ? 'أشهر' : 'شهرًا'}`; }
+
+  /* ---------- normalisation (also used for import) ---------- */
+  function normalizeItem(raw, today) {
+    raw = raw || {};
+    const nextDue = D.valid(raw.nextDue) ? raw.nextDue : (today || D.today());
+    return {
+      id: raw.id ? String(raw.id) : uid(),
+      name: String(raw.name || '').trim() || 'بدون اسم',
+      category: CATEGORIES[raw.category] ? raw.category : 'other',
+      amount: round2(Math.max(0, +raw.amount || 0)),
+      cycle: clampInt(raw.cycle, 1, 120, 12),
+      nextDue,
+      dueDay: clampInt(raw.dueDay, 1, 31, D.parse(nextDue).d),
+      saved: round2(Math.max(0, +raw.saved || 0)),
+      priority: raw.priority === 'optional' ? 'optional' : 'essential',
+      method: raw.method === 'fixed' || raw.method === 'due' ? raw.method : null,
+      note: String(raw.note || ''),
+      status: raw.status === 'paused' ? 'paused' : 'active',
+      createdAt: D.valid(raw.createdAt) ? raw.createdAt : null,
+      priceHistory: (Array.isArray(raw.priceHistory) ? raw.priceHistory : [])
+        .filter(h => h && D.valid(h.date) && +h.from >= 0 && +h.to >= 0)
+        .map(h => ({ date: h.date, from: round2(h.from), to: round2(h.to), pct: +h.from > 0 ? round1((h.to - h.from) / h.from * 100) : null })),
+      payments: (Array.isArray(raw.payments) ? raw.payments : [])
+        .filter(p => p && D.valid(p.date) && +p.amount >= 0)
+        .map(p => ({
+          id: p.id ? String(p.id) : uid(), date: p.date, amount: round2(p.amount),
+          expected: round2(p.expected != null ? p.expected : p.amount),
+          dueDate: D.valid(p.dueDate) ? p.dueDate : p.date,
+          deducted: round2(Math.max(0, +p.deducted || 0)),
+          ...(p.adopted && +p.adopted.from >= 0 ? { adopted: { from: round2(p.adopted.from), to: round2(p.adopted.to) } } : {}),
+        })),
+    };
+  }
+
+  function normalizeSettings(s) {
+    s = Object.assign({}, DEFAULT_SETTINGS, s || {});
+    return {
+      defaultMethod: s.defaultMethod === 'fixed' ? 'fixed' : 'due',
+      warnDays: clampInt(s.warnDays, 1, 90, 14),
+      urgentDays: clampInt(s.urgentDays, 0, 60, 7),
+      heavyPct: clampInt(s.heavyPct, 0, 300, 25),
+      showHijri: s.showHijri !== false,
+      theme: ['light', 'dark'].includes(s.theme) ? s.theme : 'auto',
+    };
+  }
+
+  function createState() { return { version: 1, settings: normalizeSettings(), items: [] }; }
+
+  function normalizeState(raw, today) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) throw new Error('ملف غير صالح: لا توجد قائمة التزامات');
+    return { version: 1, settings: normalizeSettings(raw.settings), items: raw.items.map(it => normalizeItem(it, today)) };
+  }
+
+  /* ---------- core calculation ---------- */
+  // Monthly saving opportunities before the due date, counting this month:
+  // the number of k ≥ 0 with (today + k months) < due. 0 when due today/past.
+  function monthsLeft(today, due) {
+    if (due <= today) return 0;
+    let c = 1;
+    while (D.addMonths(today, c) < due) c++;
+    return c;
+  }
+
+  function methodOf(item, settings) { return item.method || (settings || DEFAULT_SETTINGS).defaultMethod; }
+
+  function computeItem(item, settings, today) {
+    settings = settings || DEFAULT_SETTINGS;
+    const method = methodOf(item, settings);
+    const amount = item.amount, saved = item.saved;
+    const remaining = Math.max(0, round2(amount - saved));
+    const daysLeft = D.diff(today, item.nextDue);
+    const overdue = daysLeft < 0;
+    const ready = remaining <= 0;
+    const mLeft = monthsLeft(today, item.nextDue);
+    const immediate = !ready && mLeft <= 1;              // due in under a month (or past)
+    const fixedMonthly = ready ? 0 : ceil2(amount / item.cycle);
+    const dueMonthly = ready ? 0 : (mLeft <= 1 ? remaining : ceil2(remaining / mLeft));
+    const paused = item.status === 'paused';
+    const monthly = paused ? 0 : (method === 'fixed' ? fixedMonthly : dueMonthly);
+    // fixed pace that will not reach the target before the due date
+    const behind = !ready && method === 'fixed' && dueMonthly > fixedMonthly + 0.009;
+
+    let status;
+    if (paused) status = 'paused';
+    else if (overdue) status = 'danger';
+    else if (ready) status = 'ready';
+    else if (daysLeft <= settings.urgentDays) status = 'danger';
+    else if (daysLeft <= settings.warnDays) status = 'warn';
+    else status = 'ok';
+
+    return {
+      method, monthly, fixedMonthly, dueMonthly, remaining, daysLeft, monthsLeft: mLeft,
+      overdue, ready, immediate, dueNow: immediate ? remaining : 0, behind, status,
+      progress: amount > 0 ? Math.min(1, saved / amount) : 1,
+      annual: round2(amount * 12 / item.cycle),
+    };
+  }
+
+  // Price change: vs. the price a year ago when it changed within the last
+  // 12 months, otherwise the last recorded change.
+  function priceChange(item, today) {
+    const h = item.priceHistory.filter(x => x.from > 0).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    if (!h.length) return null;
+    const yearAgo = D.addMonths(today, -12);
+    const recent = h.filter(x => x.date > yearAgo);
+    const base = recent.length ? recent[0] : h[h.length - 1];
+    const from = base.from, to = item.amount;
+    if (from === to) return null;
+    return {
+      from, to, diff: round2(to - from), pct: round1((to - from) / from * 100),
+      scope: recent.length ? 'year' : 'last', since: base.date,
+    };
+  }
+
+  function pauseSavings(item) {
+    return { monthly: round2(item.amount / item.cycle), yearly: round2(item.amount * 12 / item.cycle) };
+  }
+
+  function summarize(state, today) {
+    const s = state.settings;
+    const rows = state.items.map(item => ({ item, c: computeItem(item, s, today), price: priceChange(item, today) }));
+    const active = rows.filter(r => r.item.status === 'active');
+    const ess = active.filter(r => r.item.priority === 'essential');
+    const opt = active.filter(r => r.item.priority === 'optional');
+    const target = sum(active, r => r.item.amount);
+    const savedCapped = sum(active, r => Math.min(r.item.saved, r.item.amount));
+    const totals = {
+      monthly: sum(active, r => r.c.monthly),
+      essential: sum(ess, r => r.c.monthly),
+      optional: sum(opt, r => r.c.monthly),
+      annual: sum(active, r => r.c.annual),
+      annualEssential: sum(ess, r => r.c.annual),
+      annualOptional: sum(opt, r => r.c.annual),
+      saved: sum(active, r => r.item.saved),
+      target,
+      savedProgress: target > 0 ? savedCapped / target : 1,
+      dueNow: sum(active, r => r.c.dueNow),
+      activeCount: active.length,
+      pausedCount: rows.length - active.length,
+      // what pausing every active optional item would save
+      optionalSavings: { monthly: sum(opt, r => pauseSavings(r.item).monthly), yearly: sum(opt, r => pauseSavings(r.item).yearly) },
+    };
+    const attention = active.filter(r => r.c.status === 'warn' || r.c.status === 'danger')
+      .sort((a, b) => a.c.daysLeft - b.c.daysLeft);
+    const dueSoon = active.filter(r => r.c.daysLeft <= 30).sort((a, b) => a.c.daysLeft - b.c.daysLeft);
+    const topIncreases = rows.filter(r => r.price && r.price.pct > 0).sort((a, b) => b.price.pct - a.price.pct);
+    return { rows, totals, attention, dueSoon, topIncreases };
+  }
+
+  // 12-month calendar of payments, starting this month. Overdue unpaid items
+  // land in the current month flagged `overdue`.
+  function schedule(state, today, months = 12) {
+    const start = D.monthStart(today);
+    const end = D.addMonths(start, months);
+    const base = D.monthIndex(start);
+    const list = [];
+    for (let i = 0; i < months; i++) {
+      const k = D.addMonths(start, i);
+      list.push({ key: k.slice(0, 7), start: k, items: [], total: 0, heavy: false });
+    }
+    const active = state.items.filter(it => it.status === 'active');
+    for (const it of active) {
+      let d = it.nextDue;
+      if (d < start) {
+        list[0].items.push({ id: it.id, name: it.name, amount: it.amount, date: d, overdue: true, priority: it.priority });
+        let guard = 0;
+        while (d < start && guard++ < 1000) d = D.addMonths(d, it.cycle, it.dueDay);
+      }
+      while (d < end) {
+        list[D.monthIndex(d) - base].items.push({ id: it.id, name: it.name, amount: it.amount, date: d, overdue: false, priority: it.priority });
+        d = D.addMonths(d, it.cycle, it.dueDay);
+      }
+    }
+    const avg = round2(sum(active, it => it.amount * 12 / it.cycle) / 12);
+    const threshold = round2(avg * (1 + state.settings.heavyPct / 100));
+    let max = 0;
+    for (const m of list) {
+      m.items.sort((a, b) => a.date < b.date ? -1 : 1);
+      m.total = sum(m.items, x => x.amount);
+      m.heavy = m.total > threshold && m.total > 0;
+      max = Math.max(max, m.total);
+    }
+    return { months: list, avg, threshold, max, heavyCount: list.filter(m => m.heavy).length };
+  }
+
+  /* ---------- sorting & filtering ---------- */
+  function sortRows(rows, mode) {
+    const paused = r => r.item.status === 'paused' ? 1 : 0;
+    const byDue = (a, b) => paused(a) - paused(b) || a.c.daysLeft - b.c.daysLeft || b.item.amount - a.item.amount;
+    const cmp = {
+      due: byDue,
+      amount: (a, b) => paused(a) - paused(b) || b.item.amount - a.item.amount || byDue(a, b),
+      priority: (a, b) => paused(a) - paused(b) || (a.item.priority === 'essential' ? 0 : 1) - (b.item.priority === 'essential' ? 0 : 1) || byDue(a, b),
+    }[mode] || byDue;
+    return rows.slice().sort(cmp);
+  }
+
+  function filterRows(rows, f) {
+    f = f || {};
+    return rows.filter(r =>
+      (!f.category || r.item.category === f.category) &&
+      (!f.cycle || (f.cycle === 'custom' ? !CYCLES[r.item.cycle] : r.item.cycle === +f.cycle)) &&
+      (!f.priority || r.item.priority === f.priority) &&
+      (f.showPaused || r.item.status === 'active'));
+  }
+
+  /* ---------- mutations (modify state in place) ---------- */
+  const find = (state, id) => {
+    const it = state.items.find(x => x.id === id);
+    if (!it) throw new Error('الالتزام غير موجود');
+    return it;
+  };
+
+  function recordPrice(item, from, to, date) {
+    item.priceHistory.push({ date, from: round2(from), to: round2(to), pct: from > 0 ? round1((to - from) / from * 100) : null });
+  }
+
+  function addItem(state, data, today) {
+    const it = normalizeItem(Object.assign({}, data, { id: null, createdAt: today, priceHistory: [], payments: [] }), today);
+    if (data.nextDue && D.valid(data.nextDue)) it.dueDay = D.parse(data.nextDue).d;
+    state.items.push(it);
+    return it;
+  }
+
+  // Changing the amount records a price change (old, new, date, %).
+  function updateItem(state, id, patch, today) {
+    const it = find(state, id);
+    const old = it.amount;
+    const next = normalizeItem(Object.assign({}, it, patch, { id: it.id, priceHistory: it.priceHistory, payments: it.payments }), today);
+    if (patch.nextDue && patch.nextDue !== it.nextDue) next.dueDay = D.parse(next.nextDue).d;
+    Object.assign(it, next);
+    let change = null;
+    if (next.amount !== old && old > 0) {
+      recordPrice(it, old, next.amount, today);
+      change = it.priceHistory[it.priceHistory.length - 1];
+    }
+    return { item: it, change };
+  }
+
+  // Record a payment: deduct from saved, optionally adopt the actual amount
+  // as the new price, and move the due date forward one cycle.
+  function markPaid(state, id, opts, today) {
+    const it = find(state, id);
+    const date = opts && D.valid(opts.date) ? opts.date : today;
+    const paid = round2(Math.max(0, opts && opts.amount != null && opts.amount !== '' ? +opts.amount : it.amount));
+    const expected = it.amount;
+    const deducted = round2(Math.min(it.saved, paid));
+    it.saved = round2(it.saved - deducted);
+    const pay = { id: uid(), date, amount: paid, expected, dueDate: it.nextDue, deducted };
+    if (opts && opts.adopt && paid !== expected && paid > 0) {
+      recordPrice(it, expected, paid, date);
+      it.amount = paid;
+      pay.adopted = { from: expected, to: paid };
+    }
+    it.payments.push(pay);
+    it.nextDue = D.addMonths(it.nextDue, it.cycle, it.dueDay);
+    return pay;
+  }
+
+  // Editing a payment keeps "saved" consistent with the new amount.
+  function editPayment(state, id, payId, patch) {
+    const it = find(state, id);
+    const p = it.payments.find(x => x.id === payId);
+    if (!p) throw new Error('السجل غير موجود');
+    if (patch.date && D.valid(patch.date)) p.date = patch.date;
+    if (patch.amount != null && patch.amount !== '') {
+      const amt = round2(Math.max(0, +patch.amount));
+      const pool = round2(it.saved + p.deducted);
+      const newDed = round2(Math.min(pool, amt));
+      it.saved = round2(pool - newDed);
+      p.deducted = newDed;
+      p.amount = amt;
+    }
+    return p;
+  }
+
+  // Deleting the latest payment undoes it (due date, saved, adopted price);
+  // deleting an older one only removes the record.
+  function deletePayment(state, id, payId) {
+    const it = find(state, id);
+    const idx = it.payments.findIndex(x => x.id === payId);
+    if (idx < 0) throw new Error('السجل غير موجود');
+    const p = it.payments[idx];
+    const isLatest = idx === it.payments.length - 1 && D.addMonths(p.dueDate, it.cycle, it.dueDay) === it.nextDue;
+    if (isLatest) {
+      it.saved = round2(it.saved + p.deducted);
+      it.nextDue = p.dueDate;
+      if (p.adopted && it.amount === p.adopted.to) {
+        it.amount = p.adopted.from;
+        const hi = it.priceHistory.map((h, i) => [h, i]).reverse().find(([h]) => h.from === p.adopted.from && h.to === p.adopted.to);
+        if (hi) it.priceHistory.splice(hi[1], 1);
+      }
+    }
+    it.payments.splice(idx, 1);
+    return { reverted: isLatest };
+  }
+
+  function deposit(state, id, amount) {
+    const it = find(state, id);
+    it.saved = round2(Math.max(0, it.saved + (+amount || 0)));
+    return it.saved;
+  }
+
+  function setStatus(state, id, status) { const it = find(state, id); it.status = status === 'paused' ? 'paused' : 'active'; return it; }
+  function removeItem(state, id) { state.items = state.items.filter(x => x.id !== id); }
+
+  /* ---------- demo data (relative to today so it always makes sense) ---------- */
+  function demoState(today) {
+    const st = createState();
+    const add = (data, extra) => { const it = addItem(st, data, today); Object.assign(it, extra || {}); return it; };
+
+    const rentDue = D.addDays(today, 26);
+    add({ name: 'إيجار الشقة', category: 'housing', amount: 3000, cycle: 1, nextDue: rentDue, saved: 1500, priority: 'essential', note: 'يُدفع للمالك تحويلًا' }, {
+      payments: [2, 1].map(i => { const due = D.addMonths(rentDue, -i); return { id: uid(), date: D.addDays(due, -1), amount: 3000, expected: 3000, dueDate: due, deducted: 3000 }; }),
+    });
+
+    const insDue = D.addDays(D.addMonths(today, 8), 12);
+    const insLast = D.addMonths(insDue, -12);
+    add({ name: 'تأمين السيارة', category: 'insurance', amount: 2400, cycle: 12, nextDue: insDue, saved: 600, priority: 'essential', note: 'شامل' }, {
+      priceHistory: [{ date: insLast, from: 2140, to: 2400, pct: round1((2400 - 2140) / 2140 * 100) }],
+      payments: [{ id: uid(), date: insLast, amount: 2400, expected: 2140, dueDate: insLast, deducted: 2140, adopted: { from: 2140, to: 2400 } }],
+    });
+
+    add({ name: 'اشتراك النادي الرياضي', category: 'subs', amount: 450, cycle: 3, nextDue: D.addDays(today, 40), saved: 150, priority: 'optional', method: 'fixed' });
+
+    add({ name: 'رسوم تجديد رخصة النشاط', category: 'gov', amount: 1200, cycle: 12, nextDue: D.addDays(today, 10), saved: 700, priority: 'essential' });
+
+    add({ name: 'اشتراك منصة البث', category: 'subs', amount: 45, cycle: 1, nextDue: D.addDays(today, 5), saved: 0, priority: 'optional' });
+
+    const cloudChange = D.addMonths(today, -7);
+    add({ name: 'تخزين سحابي سنوي', category: 'subs', amount: 360, cycle: 12, nextDue: D.addMonths(today, 5), saved: 360, priority: 'optional' }, {
+      priceHistory: [{ date: cloudChange, from: 300, to: 360, pct: 20 }],
+    });
+    return st;
+  }
+
+  return {
+    D, CATEGORIES, CYCLES, DEFAULT_SETTINGS, round2, ceil2, cycleLabel,
+    normalizeItem, normalizeSettings, normalizeState, createState, demoState,
+    monthsLeft, methodOf, computeItem, priceChange, pauseSavings, summarize, schedule,
+    sortRows, filterRows, addItem, updateItem, markPaid, editPayment, deletePayment, deposit, setStatus, removeItem,
+  };
+})();
+</script>
+<script>
+/* =====================================================================
+   UI layer: rendering, dialogs, storage. All calculations go through
+   CommitEngine above.
+   ===================================================================== */
+(() => {
+'use strict';
+const E = CommitEngine, D = E.D;
+const STORE_KEY = 'iltizamati.v1';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------------- state & storage ---------------- */
+let state, today = D.today();
+const ui = { view: 'home', sort: 'due', category: '', cycle: '', optionalOnly: false, showPaused: false, openId: null };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { state = E.normalizeState(JSON.parse(raw), today); return false; }
+  } catch (e) { console.warn(e); }
+  state = E.demoState(today);
+  save();
+  return true;
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch (e) { toast('تعذّر الحفظ على هذا الجهاز — صدّر نسخة احتياطية'); }
+}
+try { const v = localStorage.getItem(STORE_KEY + ':ui'); if (v) Object.assign(ui, JSON.parse(v), { openId: null }); } catch (e) {}
+function saveUi() { try { localStorage.setItem(STORE_KEY + ':ui', JSON.stringify({ view: ui.view, sort: ui.sort, category: ui.category, cycle: ui.cycle, optionalOnly: ui.optionalOnly, showPaused: ui.showPaused })); } catch (e) {} }
+
+/* ---------------- formatting ---------------- */
+const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const fmt = (v, whole) => (whole ? nf0 : nf2).format(Math.abs(v) < 0.005 ? 0 : v);
+const money = (v, whole) => `<bdi class="money">${fmt(v, whole)}</bdi><span class="cur">ر.س</span>`;
+const moneyTxt = (v, whole) => `${fmt(v, whole)} ر.س`;
+// animated number: rendered with data-tween, animated after render
+const tw = (key, v, whole) => `<bdi class="money" data-tw="${esc(key)}" data-v="${v}"${whole ? ' data-whole="1"' : ''}>${fmt(v, whole)}</bdi><span class="cur">ر.س</span>`;
+
+let hijriFmt = null;
+try { hijriFmt = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); } catch (e) {}
+function hijri(k) {
+  if (!hijriFmt) return '';
+  try { return hijriFmt.format(new Date(D.toDays(k) * 864e5 + 432e5)).replace(/\s*هـ$/, '') + ' هـ'; } catch (e) { return ''; }
+}
+function dateG(k, short) { const { y, m, d } = D.parse(k); return short && y === D.parse(today).y ? `${d} ${MONTHS[m - 1]}` : `${d} ${MONTHS[m - 1]} ${y}`; }
+function dateFull(k, short) {
+  const g = `<bdi>${dateG(k, short)}</bdi>`;
+  if (!state.settings.showHijri) return g;
+  const h = hijri(k);
+  return h ? `${g} <span class="muted">· <bdi>${h}</bdi></span>` : g;
+}
+
+// Arabic counting forms
+function plural(n, one, two, few, many) {
+  if (n === 1) return one; if (n === 2) return two;
+  if (n >= 3 && n <= 10) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+const daysWord = n => plural(n, 'يوم', 'يومين', 'أيام', 'يومًا');
+const monthsWord = n => plural(n, 'شهر', 'شهرين', 'أشهر', 'شهرًا');
+function whenText(d) {
+  if (d < 0) return `متأخر ${daysWord(-d)}`;
+  if (d === 0) return 'اليوم';
+  if (d === 1) return 'غدًا';
+  return `بعد ${daysWord(d)}`;
+}
+function attentionText(n) {
+  if (n === 1) return 'عندك التزام واحد يحتاج انتباهًا';
+  if (n === 2) return 'عندك التزامان يحتاجان انتباهًا';
+  return `عندك ${n} ${n <= 10 ? 'التزامات تحتاج' : 'التزامًا تحتاج'} انتباهًا`;
+}
+const STATUS = {
+  ready: { cls: 'ok', txt: 'جاهز ✓' },
+  warn: { cls: 'warn', txt: 'اقترب الموعد' },
+  danger: { cls: 'bad', txt: 'قريب والمدّخر ناقص' },
+  overdue: { cls: 'bad', txt: 'فات الموعد' },
+  paused: { cls: 'muted', txt: 'موقوف' },
+};
+function statusPill(c) {
+  const s = c.overdue && c.status === 'danger' ? STATUS.overdue : STATUS[c.status];
+  return s ? `<span class="pill ${s.cls}">${s.txt}</span>` : '';
+}
+function priceBadge(p) {
+  if (!p) return '';
+  const upDir = p.pct > 0;
+  const scope = p.scope === 'year' ? 'عن السنة الماضية' : 'منذ آخر تغيير';
+  return `<span class="pill ${upDir ? 'bad' : 'ok'}" title="${esc(moneyTxt(p.from))} ← ${esc(moneyTxt(p.to))}">${upDir ? '▲' : '▼'} <bdi dir="ltr">${upDir ? '+' : '−'}${nf2.format(Math.abs(p.pct))}%</bdi> ${scope}</span>`;
+}
+const BAR = { ready: 'ok', warn: 'warn', danger: 'bad' };
+const methodName = m => m === 'fixed' ? 'ثابت' : 'حسب الموعد';
+
+/* ---------------- number tweening ---------------- */
+const lastVals = new Map();
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function runTweens(root) {
+  $$('[data-tw]', root).forEach(el => {
+    const key = el.dataset.tw, to = +el.dataset.v, whole = !!el.dataset.whole;
+    const from = lastVals.has(key) ? lastVals.get(key) : to;
+    lastVals.set(key, to);
+    if (from === to || reduceMotion.matches) { el.textContent = fmt(to, whole); return; }
+    const t0 = performance.now(), dur = 550;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(from + (to - from) * e, whole || k < 1);
+      if (k < 1 && el.isConnected) requestAnimationFrame(step); else el.textContent = fmt(to, whole);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------------- icons ---------------- */
+const ICON = {
+  alert: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.7 2.5L16 9.5"/></svg>',
+  close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+  chev: '<svg class="flip" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M9 6l6 6-6 6"/></svg>',
+};
+
+/* ---------------- shared pieces ---------------- */
+function attentionNote(sum) {
+  const n = sum.attention.length;
+  if (!sum.totals.activeCount) return '';
+  if (!n) return `<div class="attn good">${ICON.check}<span>كل التزاماتك في الطريق الصحيح</span></div>`;
+  const bad = sum.attention.some(r => r.c.status === 'danger');
+  return `<button class="attn ${bad ? 'bad' : ''}" data-act="show-attention">${ICON.alert}<span>${attentionText(n)}</span><span class="go">عرض ${ICON.chev}</span></button>`;
+}
+function miniRow(r, right) {
+  return `<button class="mini st-${r.c.status}" data-open="${esc(r.item.id)}">
+    <div class="t"><div class="n">${esc(r.item.name)}</div><div class="m">${right.meta}</div></div>
+    <div class="a">${right.amount}</div></button>`;
+}
+
+/* ---------------- views ---------------- */
+function renderHome(sum) {
+  const t = sum.totals;
+  const essPct = t.monthly > 0 ? t.essential / t.monthly * 100 : 0;
+  const savedPct = Math.round(t.savedProgress * 100);
+  const soon = sum.dueSoon.map(r => miniRow(r, {
+    meta: `<bdi>${dateG(r.item.nextDue, true)}</bdi> · ${whenText(r.c.daysLeft)} ${statusPill(r.c)}`,
+    amount: `${money(r.item.amount)}<small class="muted">${r.c.ready ? 'جاهز' : `ينقص ${moneyTxt(r.c.remaining)}`}</small>`,
+  })).join('');
+  const ups = sum.topIncreases.slice(0, 5).map(r => miniRow(r, {
+    meta: `${esc(moneyTxt(r.price.from))} ← ${esc(moneyTxt(r.price.to))}${r.item.status === 'paused' ? ' · موقوف' : ''}`,
+    amount: `<span class="up">▲ <bdi dir="ltr">+${nf2.format(r.price.pct)}%</bdi></span><small class="muted"><bdi dir="ltr">+${fmt(r.price.diff * 12 / r.item.cycle)}</bdi> ر.س سنويًا</small>`,
+  })).join('');
+
+  $('#v-home').innerHTML = `
+    ${attentionNote(sum)}
+    <div class="card hero">
+      <div class="lbl">المطلوب ادخاره شهريًا</div>
+      <div class="big">${tw('h-monthly', t.monthly)}</div>
+      <div class="ratio" aria-hidden="true"><i class="e" style="width:${essPct}%"></i><i class="o" style="width:${t.monthly > 0 ? 100 - essPct : 0}%"></i></div>
+      <div class="split">
+        <div><div class="lbl"><span class="dot ess"></span>أساسي</div><div class="v">${tw('h-ess', t.essential)}</div></div>
+        <div><div class="lbl"><span class="dot opt"></span>اختياري</div><div class="v">${tw('h-opt', t.optional)}</div></div>
+      </div>
+      <div class="subnote">${!t.activeCount ? 'لا توجد التزامات نشطة — اضغط ＋ لإضافة التزام' : 'لـ' + plural(t.activeCount, 'التزام نشط واحد', 'التزامين نشطين', 'التزامات نشطة', 'التزامًا نشطًا')}${t.dueNow > 0 ? ` · منها <b>${esc(moneyTxt(t.dueNow))}</b> مطلوب فورًا لمواعيد خلال شهر` : ''}</div>
+    </div>
+    <div class="grid2">
+      <div class="card stat">
+        <div class="lbl">المدّخر حاليًا</div>
+        <div class="v">${tw('h-saved', t.saved)}</div>
+        <div class="bar ${savedPct >= 100 ? 'ok' : ''}" role="progressbar" aria-valuenow="${savedPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${savedPct}%"></i></div>
+        <div class="s">${savedPct}% من ${esc(moneyTxt(t.target, true))} للدفعات القادمة</div>
+      </div>
+      <div class="card stat">
+        <div class="lbl">التكلفة السنوية</div>
+        <div class="v">${tw('h-annual', t.annual, true)}</div>
+        <div class="s">أساسي ${esc(moneyTxt(t.annualEssential, true))}<br>اختياري ${esc(moneyTxt(t.annualOptional, true))}</div>
+      </div>
+    </div>
+    <div class="section-h"><h2>الأقرب سدادًا</h2><span class="hint">خلال 30 يومًا</span></div>
+    <div class="rows">${soon || '<div class="empty">لا شيء يستحق خلال 30 يومًا</div>'}</div>
+    <div class="section-h"><h2>الأكثر ارتفاعًا في السعر</h2><span class="hint">راجعها، فاوض أو ألغِ</span></div>
+    <div class="rows">${ups || '<div class="empty">لم يرتفع سعر أي التزام بعد</div>'}</div>`;
+}
+
+function itemCard(r) {
+  const { item: it, c, price } = r;
+  const opt = it.priority === 'optional';
+  const sav = E.pauseSavings(it);
+  const pct = Math.round(c.progress * 100);
+  const sub = c.status === 'paused' ? 'موقوف مؤقتًا'
+    : c.ready ? 'المدّخر مكتمل'
+    : c.overdue ? `مطلوب فورًا (متأخر) ${moneyTxt(c.dueNow)}`
+    : c.immediate && it.cycle > 1 ? `مطلوب فوري ${moneyTxt(c.dueNow)}`
+    : `المطلوب شهريًا · ${methodName(c.method)}`;
+  return `<article class="item st-${c.status}" data-open="${esc(it.id)}" tabindex="0" aria-label="${esc(it.name)}">
+    <div class="r1"><span class="name">${esc(it.name)}</span><span class="tag">${E.CATEGORIES[it.category]}</span>${opt ? '<span class="pill opt">اختياري</span>' : ''}</div>
+    <div class="r2">
+      <div><div class="need ${c.monthly === 0 && c.status !== 'paused' ? 'zero' : ''}">${c.status === 'paused' ? '—' : tw('c-' + it.id, c.monthly)}</div>
+        <div class="lbl">${esc(sub)}</div></div>
+      <div class="meta"><b>${money(it.amount)}</b> · ${E.cycleLabel(it.cycle)}<br><bdi>${dateG(it.nextDue, true)}</bdi> · ${whenText(c.daysLeft)}</div>
+    </div>
+    <div class="bar" role="progressbar" aria-label="نسبة الادخار" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+    <div class="r3"><span>مدّخر ${esc(moneyTxt(it.saved))} من ${esc(moneyTxt(it.amount))} (${pct}%)</span></div>
+    ${statusPill(c) || price || c.behind ? `<div class="badges">${statusPill(c)}${priceBadge(price)}${c.behind ? '<span class="pill warn">الوتيرة الثابتة لا تكفي</span>' : ''}</div>` : ''}
+    ${opt && ui.optionalOnly ? `<div class="inline-act">${it.status === 'active'
+      ? `<button class="btn-s opt" data-act="pause" data-id="${esc(it.id)}">إيقاف مؤقت · يوفّر ${esc(moneyTxt(sav.monthly))}/شهر</button>`
+      : `<button class="btn-s" data-act="resume" data-id="${esc(it.id)}">استئناف</button>`}</div>` : ''}
+  </article>`;
+}
+
+function renderList(sum) {
+  const f = { category: ui.category, cycle: ui.cycle, priority: ui.optionalOnly ? 'optional' : '', showPaused: ui.showPaused || ui.optionalOnly };
+  const rows = E.sortRows(E.filterRows(sum.rows, f), ui.sort);
+  const seg = (k, l) => `<button data-sort="${k}" aria-pressed="${ui.sort === k}">${l}</button>`;
+  const catOpts = Object.entries(E.CATEGORIES).map(([k, v]) => `<option value="${k}" ${ui.category === k ? 'selected' : ''}>${v}</option>`).join('');
+  const cycOpts = Object.entries(E.CYCLES).map(([k, v]) => `<option value="${k}" ${ui.cycle === k ? 'selected' : ''}>${v}</option>`).join('')
+    + `<option value="custom" ${ui.cycle === 'custom' ? 'selected' : ''}>مخصص</option>`;
+  const os = sum.totals.optionalSavings;
+  const pausedOpt = sum.rows.filter(r => r.item.priority === 'optional' && r.item.status === 'paused');
+  const pausedSave = pausedOpt.reduce((s, r) => s + E.pauseSavings(r.item).monthly, 0);
+  const banner = ui.optionalOnly ? `<div class="banner">
+      <span>إيقاف كل الاختياري النشط يوفّر <b>${esc(moneyTxt(os.monthly))}</b> شهريًا و<b>${esc(moneyTxt(os.yearly, true))}</b> سنويًا</span>
+      ${pausedOpt.length ? `<span>· الموقوف الآن يوفّر لك <b>${esc(moneyTxt(pausedSave))}</b> شهريًا</span>` : ''}
+    </div>` : '';
+
+  $('#v-list').innerHTML = `
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="الفرز">${seg('due', 'الأقرب موعدًا')}${seg('amount', 'الأعلى مبلغًا')}${seg('priority', 'الأولوية')}</div>
+      <div class="filters">
+        <select id="lf-cat" aria-label="الفئة"><option value="">كل الفئات</option>${catOpts}</select>
+        <select id="lf-cyc" aria-label="الدورة"><option value="">كل الدورات</option>${cycOpts}</select>
+      </div>
+      <div class="chips">
+        <button class="chip" data-toggle="optionalOnly" aria-pressed="${ui.optionalOnly}">الاختياري فقط</button>
+        <button class="chip acc" data-toggle="showPaused" aria-pressed="${ui.showPaused}">إظهار الموقوف${sum.totals.pausedCount ? ` (${sum.totals.pausedCount})` : ''}</button>
+      </div>
+    </div>
+    ${banner}
+    <div class="items">${rows.map(itemCard).join('') || `<div class="empty">${state.items.length ? 'لا توجد التزامات بهذه التصفية' : 'لا توجد التزامات بعد — اضغط ＋ لإضافة أول التزام'}</div>`}</div>`;
+}
+
+function renderPlan() {
+  const s = E.schedule(state, today);
+  const max = Math.max(s.max, s.threshold, 1);
+  const curKey = today.slice(0, 7);
+  const months = s.months.map(m => {
+    const { y, m: mm } = D.parse(m.start);
+    const list = m.items.map(x => `<li class="${x.overdue ? 'od' : ''}"><span>${esc(x.name)}${x.overdue ? ' · متأخر' : ''}</span><span><bdi>${D.parse(x.date).d}</bdi> ${MONTHS[D.parse(x.date).m - 1]} · <b>${esc(moneyTxt(x.amount))}</b></span></li>`).join('');
+    return `<div class="month ${m.heavy ? 'heavy' : ''}">
+      <div class="mh"><div class="mn">${MONTHS[mm - 1]} <bdi>${y}</bdi>${m.key === curKey ? '<small>هذا الشهر</small>' : ''}</div>
+        <div>${m.heavy ? `<span class="pill warn">ثقيل ▲ <bdi dir="ltr">+${nf0.format(s.avg > 0 ? (m.total / s.avg - 1) * 100 : 0)}%</bdi></span> ` : ''}<span class="mt">${tw('m-' + m.key, m.total, true)}</span></div></div>
+      <div class="mbar" aria-hidden="true"><i style="width:${m.total / max * 100}%"></i></div>
+      ${list ? `<ul>${list}</ul>` : '<div class="none">لا مدفوعات هذا الشهر</div>'}
+    </div>`;
+  }).join('');
+  $('#v-plan').innerHTML = `
+    <div class="section-h"><h2>جدول 12 شهرًا</h2><span class="hint">المدفوعات المستحقة كل شهر</span></div>
+    <div class="plan-head">
+      <div class="card stat"><div class="lbl">المتوسط الشهري</div><div class="v">${tw('p-avg', s.avg, true)}</div><div class="s">التكلفة السنوية ÷ 12</div></div>
+      <div class="card stat"><div class="lbl">أشهر ثقيلة</div><div class="v"><bdi>${s.heavyCount}</bdi></div><div class="s">أعلى من ${esc(moneyTxt(s.threshold, true))} (+${state.settings.heavyPct}%)</div></div>
+    </div>
+    ${state.items.some(i => i.status === 'active') ? months : '<div class="empty">أضف التزامات لترى جدول الأشهر القادمة</div>'}`;
+}
+
+function renderSettings() {
+  const s = state.settings;
+  const seg = (name, val, label) => `<button data-set="${name}" data-val="${val}" aria-pressed="${s[name] === val}">${label}</button>`;
+  $('#v-settings').innerHTML = `
+    <div class="section-h"><h2>الحساب</h2></div>
+    <div class="set-group">
+      <div class="set-row col">
+        <div><div>طريقة الحساب الافتراضية</div><div class="d">تُطبَّق على كل التزام لم تحدد له طريقة خاصة</div></div>
+        <div class="seg">${seg('defaultMethod', 'due', 'حسب الموعد (مرن)')}${seg('defaultMethod', 'fixed', 'ثابت')}</div>
+        <div class="d">الثابت: المبلغ ÷ أشهر الدورة. المرن: (المبلغ − المدّخر) ÷ الأشهر المتبقية حتى الموعد.</div>
+      </div>
+      <div class="set-row"><div><div>تنبيه برتقالي قبل</div><div class="d">أيام قبل الموعد إذا كان المدّخر ناقصًا</div></div><input type="number" inputmode="numeric" min="1" max="90" data-num="warnDays" value="${s.warnDays}" aria-label="أيام التنبيه البرتقالي"></div>
+      <div class="set-row"><div><div>تنبيه أحمر قبل</div><div class="d">أيام قبل الموعد إذا كان المدّخر ناقصًا</div></div><input type="number" inputmode="numeric" min="0" max="60" data-num="urgentDays" value="${s.urgentDays}" aria-label="أيام التنبيه الأحمر"></div>
+      <div class="set-row"><div><div>الشهر الثقيل</div><div class="d">نسبة فوق المتوسط الشهري (%)</div></div><input type="number" inputmode="numeric" min="0" max="300" data-num="heavyPct" value="${s.heavyPct}" aria-label="نسبة الشهر الثقيل"></div>
+    </div>
+    <div class="section-h"><h2>العرض</h2></div>
+    <div class="set-group">
+      <div class="set-row"><div><div>إظهار التاريخ الهجري</div><div class="d">بجانب الميلادي (أم القرى)</div></div><label class="switch"><input type="checkbox" id="s-hijri" ${s.showHijri ? 'checked' : ''} aria-label="إظهار الهجري"><span></span></label></div>
+      <div class="set-row col"><div>المظهر</div><div class="seg">${seg('theme', 'auto', 'تلقائي')}${seg('theme', 'light', 'فاتح')}${seg('theme', 'dark', 'داكن')}</div></div>
+    </div>
+    <div class="section-h"><h2>البيانات</h2><span class="hint">محفوظة على هذا الجهاز فقط</span></div>
+    <div class="set-group">
+      <div class="set-row col">
+        <div class="d">صدّر نسخة احتياطية بصيغة JSON واحتفظ بها، أو استوردها على جهاز آخر.</div>
+        <div class="btn-row"><button class="btn primary" data-act="export">تصدير JSON</button><button class="btn" data-act="import">استيراد JSON</button></div>
+      </div>
+      <div class="set-row col">
+        <div class="btn-row"><button class="btn" data-act="demo">تحميل البيانات التجريبية</button><button class="btn danger" data-act="wipe">حذف كل البيانات</button></div>
+      </div>
+    </div>
+    <p class="muted" style="font-size:12.5px;text-align:center;margin:20px 0">التزاماتي · يعمل بدون اتصال · ${plural(state.items.length, 'التزام واحد', 'التزامان', 'التزامات', 'التزامًا')} محفوظ</p>`;
+}
+
+/* ---------------- render all ---------------- */
+let lastSum = null;
+function render() {
+  today = D.today();
+  applyTheme();
+  const sum = E.summarize(state, today);
+  lastSum = sum;
+  const h = state.settings.showHijri ? hijri(today) : '';
+  $('#today').innerHTML = `<bdi>${dateG(today)}</bdi>${h ? `<br><bdi>${h}</bdi>` : ''}`;
+  const cnt = $('#attn-count');
+  cnt.hidden = !sum.attention.length; cnt.textContent = sum.attention.length;
+  if (ui.view === 'home') renderHome(sum);
+  if (ui.view === 'list') renderList(sum);
+  if (ui.view === 'plan') renderPlan();
+  if (ui.view === 'settings') renderSettings();
+  runTweens($('#v-' + ui.view));
+  if (ui.openId && $('#dlg-item').open) renderDetail(ui.openId);
+}
+
+function setView(v) {
+  ui.view = v; saveUi();
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  $$('.tabs button').forEach(b => b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  render();
+  window.scrollTo(0, 0);
+}
+
+function applyTheme() {
+  const t = state.settings.theme;
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+
+/* ---------------- toast ---------------- */
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast');
+  el.firstElementChild.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2800);
+}
+
+/* ---------------- dialogs ---------------- */
+function openDialog(dlg) { if (!dlg.open) dlg.showModal(); }
+function closeDialog(dlg) { if (dlg.open) dlg.close(); }
+$$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+function confirmBox({ title, body, ok = 'تأكيد', danger = false }) {
+  const dlg = $('#dlg-confirm');
+  dlg.innerHTML = `<div class="sheet">
+    <div class="sheet-h"><h3 id="cf-title">${esc(title)}</h3></div>
+    <div class="sheet-b">${body}</div>
+    <div class="sheet-f"><button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button><button class="btn ghost" data-r="0">إلغاء</button></div></div>`;
+  openDialog(dlg);
+  return new Promise(res => {
+    const done = v => { dlg.removeEventListener('close', onClose); closeDialog(dlg); res(v); };
+    const onClose = () => res(false);
+    dlg.addEventListener('close', onClose, { once: true });
+    $$('[data-r]', dlg).forEach(b => b.onclick = () => done(b.dataset.r === '1'));
+  });
+}
+
+/* ---------- add / edit form ---------- */
+function openForm(id) {
+  const it = id ? state.items.find(x => x.id === id) : null;
+  const v = it || { name: '', category: 'other', amount: '', cycle: 12, nextDue: D.addMonths(today, 1), saved: 0, priority: 'essential', method: null, note: '', status: 'active' };
+  const isStd = !!E.CYCLES[v.cycle];
+  const dlg = $('#dlg-form');
+  const catOpts = Object.entries(E.CATEGORIES).map(([k, l]) => `<option value="${k}" ${v.category === k ? 'selected' : ''}>${l}</option>`).join('');
+  const cycOpts = Object.entries(E.CYCLES).map(([k, l]) => `<option value="${k}" ${isStd && +k === v.cycle ? 'selected' : ''}>${l}</option>`).join('');
+  dlg.innerHTML = `<form class="sheet" novalidate>
+    <div class="sheet-h"><h3 id="form-title">${it ? 'تعديل الالتزام' : 'التزام جديد'}</h3><button type="button" class="x" data-close aria-label="إغلاق">${ICON.close}</button></div>
+    <div class="sheet-b">
+      <div class="field"><label for="f-name">الاسم</label><input id="f-name" name="name" required autocomplete="off" value="${esc(v.name)}" placeholder="مثل: تأمين السيارة"><div class="err">اكتب اسم الالتزام</div></div>
+      <div class="row2f">
+        <div class="field"><label for="f-amount">المبلغ (ر.س)</label><input id="f-amount" name="amount" inputmode="decimal" dir="ltr" value="${v.amount === '' ? '' : v.amount}" placeholder="0" autocomplete="off"><div class="err">أدخل مبلغًا أكبر من صفر</div></div>
+        <div class="field"><label for="f-cycle">الدورة</label><select id="f-cycle" name="cycle">${cycOpts}<option value="custom" ${isStd ? '' : 'selected'}>عدد أشهر مخصص</option></select></div>
+      </div>
+      <div class="field" id="custom-wrap" ${isStd ? 'hidden' : ''}><label for="f-custom">كل كم شهر؟</label><input id="f-custom" name="custom" type="number" inputmode="numeric" min="1" max="120" dir="ltr" value="${isStd ? '' : v.cycle}" placeholder="مثلًا 4"><div class="err">بين 1 و120 شهرًا</div></div>
+      <div class="row2f">
+        <div class="field"><label for="f-due">تاريخ السداد القادم</label><input id="f-due" name="nextDue" type="date" dir="ltr" value="${v.nextDue}"><div class="err">اختر تاريخًا</div></div>
+        <div class="field"><label for="f-cat">الفئة</label><select id="f-cat" name="category">${catOpts}</select></div>
+      </div>
+      <div class="field"><span class="flabel">الأولوية</span>
+        <div class="seg" role="group" aria-label="الأولوية"><button type="button" data-pri="essential" aria-pressed="${v.priority === 'essential'}">أساسي</button><button type="button" data-pri="optional" aria-pressed="${v.priority === 'optional'}">اختياري</button></div></div>
+      <details class="more" ${it ? 'open' : ''}><summary>تفاصيل إضافية</summary>
+        <div class="field"><label for="f-saved">المدّخر حتى الآن (ر.س)</label><input id="f-saved" name="saved" inputmode="decimal" dir="ltr" value="${v.saved || ''}" placeholder="0" autocomplete="off"></div>
+        <div class="field"><span class="flabel">طريقة الحساب</span>
+          <div class="seg" role="group" aria-label="طريقة الحساب"><button type="button" data-meth="" aria-pressed="${!v.method}">الافتراضي (${methodName(state.settings.defaultMethod)})</button><button type="button" data-meth="due" aria-pressed="${v.method === 'due'}">حسب الموعد</button><button type="button" data-meth="fixed" aria-pressed="${v.method === 'fixed'}">ثابت</button></div></div>
+        ${it ? `<div class="field"><span class="flabel">الحالة</span><div class="seg" role="group" aria-label="الحالة"><button type="button" data-stat="active" aria-pressed="${v.status === 'active'}">نشط</button><button type="button" data-stat="paused" aria-pressed="${v.status === 'paused'}">موقوف</button></div></div>` : ''}
+        <div class="field"><label for="f-note">ملاحظة</label><textarea id="f-note" name="note" placeholder="اختياري">${esc(v.note)}</textarea></div>
+      </details>
+      <div class="preview" id="f-preview" aria-live="polite"></div>
+    </div>
+    <div class="sheet-f"><button type="submit" class="btn primary">${it ? 'حفظ التعديل' : 'إضافة'}</button><button type="button" class="btn ghost" data-close>إلغاء</button></div>
+  </form>`;
+  const form = $('form', dlg);
+  const pick = { priority: v.priority, method: v.method || '', status: v.status };
+  const segBind = (attr, key) => $$(`[data-${attr}]`, form).forEach(b => b.onclick = () => {
+    pick[key] = b.dataset[attr];
+    $$(`[data-${attr}]`, form).forEach(x => x.setAttribute('aria-pressed', x === b));
+    preview();
+  });
+  segBind('pri', 'priority'); segBind('meth', 'method'); segBind('stat', 'status');
+  const num = s => { const n = parseFloat(String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g, '').replace('٫', '.')); return Number.isFinite(n) ? n : NaN; };
+  const read = () => {
+    const fd = new FormData(form);
+    const cyc = fd.get('cycle') === 'custom' ? parseInt(fd.get('custom'), 10) : +fd.get('cycle');
+    return { name: String(fd.get('name') || '').trim(), amount: num(fd.get('amount')), cycle: cyc, nextDue: fd.get('nextDue'), category: fd.get('category'),
+      saved: num(fd.get('saved') || 0) || 0, priority: pick.priority, method: pick.method || null, status: pick.status, note: String(fd.get('note') || '').trim() };
+  };
+  const preview = () => {
+    const d = read();
+    const ok = d.amount > 0 && d.cycle >= 1 && D.valid(d.nextDue);
+    const p = $('#f-preview', form);
+    if (!ok) { p.innerHTML = '<span>أدخل المبلغ والدورة والتاريخ لترى المطلوب شهريًا</span>'; return; }
+    const c = E.computeItem(E.normalizeItem(d, today), state.settings, today);
+    p.innerHTML = `<span>المطلوب شهريًا (${methodName(c.method)})${c.immediate && !c.ready ? ' · الموعد خلال شهر' : ''}</span><b>${money(c.ready ? 0 : c.method === 'fixed' ? c.fixedMonthly : c.dueMonthly)}</b>`;
+  };
+  form.addEventListener('input', e => { e.target.closest('.field')?.classList.remove('invalid'); preview(); });
+  $('#f-cycle', form).onchange = e => { $('#custom-wrap', form).hidden = e.target.value !== 'custom'; preview(); };
+  $$('[data-close]', form).forEach(b => b.onclick = () => closeDialog(dlg));
+  form.onsubmit = e => {
+    e.preventDefault();
+    const d = read();
+    const bad = [];
+    if (!d.name) bad.push('f-name');
+    if (!(d.amount > 0)) bad.push('f-amount');
+    if (!(d.cycle >= 1 && d.cycle <= 120)) bad.push('f-custom');
+    if (!D.valid(d.nextDue)) bad.push('f-due');
+    bad.forEach(id => $('#' + id, form).closest('.field').classList.add('invalid'));
+    if (bad.length) { $('#' + bad[0], form).focus(); return; }
+    if (it) {
+      const { change } = E.updateItem(state, it.id, d, today);
+      save(); closeDialog(dlg); render();
+      toast(change ? `سُجّل تغيّر السعر: ${change.pct > 0 ? '+' : ''}${nf2.format(change.pct)}%` : 'حُفظ التعديل');
+    } else {
+      E.addItem(state, d, today);
+      save(); closeDialog(dlg);
+      if (ui.view === 'settings' || ui.view === 'plan') setView('list'); else render();
+      toast('أُضيف الالتزام');
+    }
+  };
+  preview();
+  openDialog(dlg);
+  if (!it) setTimeout(() => $('#f-name', form).focus(), 50);
+}
+
+/* ---------- item detail ---------- */
+function renderDetail(id) {
+  const it = state.items.find(x => x.id === id);
+  const dlg = $('#dlg-item');
+  if (!it) { closeDialog(dlg); return; }
+  const c = E.computeItem(it, state.settings, today);
+  const price = E.priceChange(it, today);
+  const sav = E.pauseSavings(it);
+  const pct = Math.round(c.progress * 100);
+  let call = '';
+  if (c.status === 'paused') call = `<div class="callout info">موقوف — لا يدخل في المجاميع. استئنافه يضيف ${esc(moneyTxt(sav.monthly))} شهريًا.</div>`;
+  else if (c.overdue) call = `<div class="callout bad">فات الموعد منذ ${daysWord(-c.daysLeft)} ولم يُسجَّل السداد.${c.ready ? '' : ` ينقصك ${esc(moneyTxt(c.remaining))}.`}</div>`;
+  else if (c.ready) call = `<div class="callout ok">جاهز ✓ المدّخر يغطي الدفعة القادمة كاملة.</div>`;
+  else if (c.immediate) call = `<div class="callout ${c.status === 'danger' ? 'bad' : 'warn'}">الموعد خلال أقل من شهر: المطلوب فورًا ${esc(moneyTxt(c.remaining))}.</div>`;
+  else if (c.behind) call = `<div class="callout warn">بالطريقة الثابتة (${esc(moneyTxt(c.fixedMonthly))}) لن تكتمل قبل الموعد. لتلحق تحتاج ${esc(moneyTxt(c.dueMonthly))} شهريًا.</div>`;
+  else if (c.status === 'warn' || c.status === 'danger') call = `<div class="callout ${c.status === 'danger' ? 'bad' : 'warn'}">الموعد ${whenText(c.daysLeft)} والمدّخر غير مكتمل.</div>`;
+
+  const pays = it.payments.slice().reverse().map((p, i) => `<li>
+      <div class="t"><div><b>${money(p.amount)}</b>${p.amount !== p.expected ? ` <span class="muted" style="font-size:12.5px">(المتوقع ${esc(moneyTxt(p.expected))})</span>` : ''}</div>
+      <div class="s"><bdi>${dateG(p.date)}</bdi> · عن موعد <bdi>${dateG(p.dueDate)}</bdi>${p.deducted ? ` · خُصم من المدّخر ${esc(moneyTxt(p.deducted))}` : ''}</div></div>
+      <button class="icon-btn" data-act="pay-edit" data-pid="${esc(p.id)}" aria-label="تعديل السجل">${ICON.edit}</button>
+      <button class="icon-btn" data-act="pay-del" data-pid="${esc(p.id)}" data-latest="${i === 0}" aria-label="حذف السجل">${ICON.trash}</button></li>`).join('');
+  const prices = it.priceHistory.slice().reverse().map(h => `<li><div class="t"><div>${esc(moneyTxt(h.from))} ← <b>${esc(moneyTxt(h.to))}</b></div><div class="s"><bdi>${dateG(h.date)}</bdi></div></div>
+      ${h.pct != null ? `<span class="pill ${h.pct > 0 ? 'bad' : 'ok'}">${h.pct > 0 ? '▲ ' : '▼ '}<bdi dir="ltr">${h.pct > 0 ? '+' : '−'}${nf2.format(Math.abs(h.pct))}%</bdi></span>` : ''}</li>`).join('');
+
+  dlg.innerHTML = `<div class="sheet">
+    <div class="sheet-h"><div style="min-width:0"><h3>${esc(it.name)}</h3><div class="muted" style="font-size:13px">${E.CATEGORIES[it.category]} · ${it.priority === 'optional' ? 'اختياري' : 'أساسي'} · ${E.cycleLabel(it.cycle)}</div></div>
+      <button class="x" data-close aria-label="إغلاق">${ICON.close}</button></div>
+    <div class="sheet-b">
+      <div class="badges" style="display:flex;gap:6px;flex-wrap:wrap">${statusPill(c)}${priceBadge(price)}<span class="pill acc">${methodName(c.method)}${it.method ? '' : ' (افتراضي)'}</span></div>
+      ${call}
+      <div class="kv">
+        <div><div class="lbl">المطلوب شهريًا</div><div class="v">${c.status === 'paused' ? '—' : money(c.monthly)}</div><div class="s">${c.method === 'fixed' ? `حسب الموعد: ${esc(moneyTxt(c.dueMonthly))}` : `الثابت: ${esc(moneyTxt(c.fixedMonthly))}`}</div></div>
+        <div><div class="lbl">المبلغ</div><div class="v">${money(it.amount)}</div><div class="s">سنويًا ${esc(moneyTxt(c.annual, true))}</div></div>
+        <div style="grid-column:1/-1"><div class="lbl">السداد القادم</div><div class="v" style="font-size:15px">${dateFull(it.nextDue)}</div><div class="s">${whenText(c.daysLeft)}${c.monthsLeft > 0 ? ` · ${monthsWord(c.monthsLeft)} ادخار متبقية` : ''}</div></div>
+      </div>
+      <div class="lbl">المدّخر: <b style="color:var(--text)">${money(it.saved)}</b> من ${esc(moneyTxt(it.amount))} (${pct}%)${c.remaining > 0 ? ` · ينقص ${esc(moneyTxt(c.remaining))}` : ''}</div>
+      <div class="bar ${BAR[c.status] || ''}" style="margin-top:8px"><i style="width:${pct}%"></i></div>
+      <div class="depo">
+        <input id="depo-amt" inputmode="decimal" dir="ltr" placeholder="مبلغ" aria-label="مبلغ الإضافة للمدّخر" autocomplete="off">
+        <button class="btn" data-act="deposit">أضف للمدّخر</button>
+      </div>
+      ${c.monthly > 0 && c.status !== 'paused' ? `<button class="btn-s mt8" data-act="deposit-month">＋ ادّخرت مطلوب هذا الشهر (${esc(moneyTxt(c.monthly))})</button>` : ''}
+      <div class="acts">
+        <button class="btn ok" data-act="paid">تم السداد</button>
+        <button class="btn" data-act="edit">تعديل</button>
+        ${it.status === 'active' ? `<button class="btn" data-act="pause">إيقاف مؤقت</button>` : `<button class="btn" data-act="resume">استئناف</button>`}
+        <button class="btn danger" data-act="delete">حذف</button>
+      </div>
+      ${it.note ? `<div class="h3s">ملاحظة</div><div class="note">${esc(it.note)}</div>` : ''}
+      <div class="h3s">سجل المدفوعات</div>
+      ${pays ? `<ul class="hist">${pays}</ul>` : '<div class="empty">لا مدفوعات مسجلة بعد</div>'}
+      <div class="h3s">سجل تغيّر السعر</div>
+      ${prices ? `<ul class="hist">${prices}</ul>` : '<div class="empty">لم يتغير السعر — يُسجَّل تلقائيًا عند تعديل المبلغ</div>'}
+    </div></div>`;
+}
+function openItem(id) {
+  ui.openId = id;
+  renderDetail(id);
+  openDialog($('#dlg-item'));
+}
+$('#dlg-item').addEventListener('close', () => { ui.openId = null; });
+
+/* ---------- pay / edit payment ---------- */
+function openPay(id, payId) {
+  const it = state.items.find(x => x.id === id);
+  const p = payId ? it.payments.find(x => x.id === payId) : null;
+  const dlg = $('#dlg-pay');
+  dlg.innerHTML = `<form class="sheet" novalidate>
+    <div class="sheet-h"><h3 id="pay-title">${p ? 'تعديل سجل سداد' : 'تسجيل سداد'} · ${esc(it.name)}</h3><button type="button" class="x" data-close aria-label="إغلاق">${ICON.close}</button></div>
+    <div class="sheet-b">
+      <div class="row2f">
+        <div class="field"><label for="p-date">تاريخ السداد</label><input id="p-date" type="date" dir="ltr" value="${p ? p.date : today}"></div>
+        <div class="field"><label for="p-amt">المبلغ الفعلي (ر.س)</label><input id="p-amt" inputmode="decimal" dir="ltr" value="${p ? p.amount : it.amount}" autocomplete="off"><div class="err">أدخل مبلغًا صحيحًا</div></div>
+      </div>
+      ${p ? '<div class="callout info">تعديل المبلغ يعيد حساب ما خُصم من المدّخر.</div>' : `
+      <label id="adopt-wrap" class="callout warn" style="display:none;gap:10px;align-items:center;cursor:pointer">
+        <input type="checkbox" id="p-adopt" checked style="width:20px;height:20px;min-height:0;flex:none"> <span id="adopt-txt"></span></label>
+      <div class="callout info" id="p-info"></div>`}
+    </div>
+    <div class="sheet-f"><button type="submit" class="btn ${p ? 'primary' : 'ok'}">${p ? 'حفظ' : 'تأكيد السداد'}</button><button type="button" class="btn ghost" data-close>إلغاء</button></div></form>`;
+  const form = $('form', dlg);
+  const amtEl = $('#p-amt', form);
+  const upd = () => {
+    if (p) return;
+    const a = parseFloat(amtEl.value);
+    const ok = a >= 0;
+    const ded = ok ? Math.min(it.saved, a) : 0;
+    const next = D.addMonths(it.nextDue, it.cycle, it.dueDay);
+    $('#p-info', form).innerHTML = `سيُخصم ${esc(moneyTxt(ded))} من المدّخر، ويصبح الموعد القادم <bdi>${dateG(next)}</bdi>.`;
+    const w = $('#adopt-wrap', form);
+    if (ok && a > 0 && E.round2(a) !== it.amount) {
+      const pct = (a - it.amount) / it.amount * 100;
+      w.style.display = 'flex';
+      $('#adopt-txt', form).innerHTML = `المبلغ ${pct > 0 ? 'أعلى' : 'أقل'} من المتوقع بـ<bdi dir="ltr">${nf2.format(Math.abs(pct))}%</bdi> — اعتمده سعرًا جديدًا للدورات القادمة (يُحفظ في سجل الأسعار)`;
+    } else w.style.display = 'none';
+  };
+  amtEl.oninput = () => { amtEl.closest('.field').classList.remove('invalid'); upd(); };
+  $$('[data-close]', form).forEach(b => b.onclick = () => closeDialog(dlg));
+  form.onsubmit = e => {
+    e.preventDefault();
+    const a = parseFloat(amtEl.value), date = $('#p-date', form).value;
+    if (!(a >= 0)) { amtEl.closest('.field').classList.add('invalid'); amtEl.focus(); return; }
+    if (p) { E.editPayment(state, id, p.id, { amount: a, date }); toast('عُدّل السجل'); }
+    else {
+      const adopt = $('#adopt-wrap', form).style.display !== 'none' && $('#p-adopt', form).checked;
+      E.markPaid(state, id, { date: D.valid(date) ? date : today, amount: a, adopt }, today);
+      toast(`سُجّل السداد · الموعد القادم ${dateG(state.items.find(x => x.id === id).nextDue)}`);
+    }
+    save(); closeDialog(dlg); render();
+  };
+  upd();
+  openDialog(dlg);
+}
+
+/* ---------- actions ---------- */
+async function pauseFlow(id) {
+  const it = state.items.find(x => x.id === id);
+  const s = E.pauseSavings(it);
+  const ok = await confirmBox({
+    title: `إيقاف «${it.name}» مؤقتًا`,
+    body: `<div class="kv"><div><div class="lbl">توفّر شهريًا</div><div class="v">${money(s.monthly)}</div></div><div><div class="lbl">توفّر سنويًا</div><div class="v">${money(s.yearly, true)}</div></div></div>
+      <p class="muted" style="margin:0;font-size:14px">لن يدخل في المجاميع ولا التنبيهات ولا جدول الأشهر حتى تستأنفه. يبقى المدّخر وسجلاته كما هي.</p>`,
+    ok: 'إيقاف مؤقت',
+  });
+  if (!ok) return;
+  E.setStatus(state, id, 'paused'); save(); render();
+  toast(`أُوقف · توفّر ${moneyTxt(s.monthly)} شهريًا`);
+}
+
+async function handleAction(act, el) {
+  const id = el.dataset.id || ui.openId;
+  switch (act) {
+    case 'show-attention': ui.sort = 'due'; ui.optionalOnly = false; ui.category = ''; ui.cycle = ''; setView('list'); break;
+    case 'pause': await pauseFlow(id); break;
+    case 'resume': E.setStatus(state, id, 'active'); save(); render(); toast('استُؤنف الالتزام'); break;
+    case 'paid': openPay(id); break;
+    case 'edit': openForm(id); break;
+    case 'delete': {
+      const it = state.items.find(x => x.id === id);
+      if (await confirmBox({ title: 'حذف الالتزام', body: `<p style="margin:0">سيُحذف «${esc(it.name)}» مع سجل مدفوعاته وأسعاره نهائيًا.</p>`, ok: 'حذف', danger: true })) {
+        E.removeItem(state, id); save(); closeDialog($('#dlg-item')); render(); toast('حُذف الالتزام');
+      }
+      break;
+    }
+    case 'deposit': {
+      const inp = $('#depo-amt'); const a = parseFloat(inp.value);
+      if (!(a > 0)) { inp.focus(); toast('أدخل مبلغًا للإضافة'); return; }
+      E.deposit(state, id, a); save(); render(); toast(`أُضيف ${moneyTxt(a)} للمدّخر`);
+      break;
+    }
+    case 'deposit-month': {
+      const c = E.computeItem(state.items.find(x => x.id === id), state.settings, today);
+      E.deposit(state, id, c.monthly); save(); render(); toast(`أُضيف ${moneyTxt(c.monthly)} للمدّخر`);
+      break;
+    }
+    case 'pay-edit': openPay(id, el.dataset.pid); break;
+    case 'pay-del': {
+      const latest = el.dataset.latest === 'true';
+      const ok = await confirmBox({ title: 'حذف سجل السداد', danger: true, ok: 'حذف',
+        body: `<p style="margin:0">${latest ? 'هذا آخر سداد: سيُعاد الموعد إلى تاريخه السابق ويُرجع المبلغ المخصوم إلى المدّخر (تراجع عن السداد).' : 'سيُحذف السجل فقط دون تغيير الموعد أو المدّخر.'}</p>` });
+      if (!ok) return;
+      const r = E.deletePayment(state, id, el.dataset.pid); save(); render();
+      toast(r.reverted ? 'تم التراجع عن السداد' : 'حُذف السجل');
+      break;
+    }
+    case 'export': exportJson(); break;
+    case 'import': $('#import-file').click(); break;
+    case 'demo':
+      if (await confirmBox({ title: 'تحميل البيانات التجريبية', body: '<p style="margin:0">ستُستبدل بياناتك الحالية. صدّر نسخة احتياطية أولًا إن احتجتها.</p>', ok: 'استبدال', danger: true })) {
+        const keep = state.settings; state = E.demoState(today); state.settings = keep; save(); render(); toast('حُمّلت البيانات التجريبية');
+      }
+      break;
+    case 'wipe':
+      if (await confirmBox({ title: 'حذف كل البيانات', body: '<p style="margin:0">ستُحذف كل الالتزامات والسجلات من هذا الجهاز. لا يمكن التراجع.</p>', ok: 'حذف الكل', danger: true })) {
+        const keep = state.settings; state = E.createState(); state.settings = keep; save(); render(); toast('حُذفت كل البيانات');
+      }
+      break;
+  }
+}
+
+function exportJson() {
+  try {
+    const blob = new Blob([JSON.stringify(Object.assign({ app: 'iltizamati', exportedAt: new Date().toISOString() }, state), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `iltizamati-${today}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('صُدّرت النسخة الاحتياطية');
+  } catch (e) { toast('تعذّر التصدير'); }
+}
+$('#import-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const next = E.normalizeState(JSON.parse(await f.text()), today);
+    const ok = await confirmBox({ title: 'استيراد نسخة احتياطية', body: `<p style="margin:0">الملف يحتوي ${plural(next.items.length, 'التزامًا واحدًا', 'التزامين', 'التزامات', 'التزامًا')}. ستُستبدل بياناتك الحالية.</p>`, ok: 'استيراد' });
+    if (!ok) return;
+    state = next; save(); render(); toast('تم الاستيراد');
+  } catch (err) { toast('تعذّر الاستيراد: ' + (err.message || 'ملف غير صالح')); }
+});
+
+/* ---------------- event wiring ---------------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  const act = t.closest('[data-act]');
+  if (act) { e.stopPropagation(); handleAction(act.dataset.act, act); return; }
+  const open = t.closest('[data-open]');
+  if (open) { openItem(open.dataset.open); return; }
+  const tab = t.closest('.tabs [data-view]');
+  if (tab) { setView(tab.dataset.view); return; }
+  const srt = t.closest('[data-sort]');
+  if (srt) { ui.sort = srt.dataset.sort; saveUi(); render(); return; }
+  const tg = t.closest('[data-toggle]');
+  if (tg) { ui[tg.dataset.toggle] = !ui[tg.dataset.toggle]; saveUi(); render(); return; }
+  const st = t.closest('[data-set]');
+  if (st) { state.settings[st.dataset.set] = st.dataset.val; save(); render(); return; }
+  if (t.closest('#dlg-item [data-close]')) closeDialog($('#dlg-item'));
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('article[data-open]')) { e.preventDefault(); openItem(e.target.dataset.open); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'lf-cat') { ui.category = t.value; saveUi(); render(); }
+  else if (t.id === 'lf-cyc') { ui.cycle = t.value; saveUi(); render(); }
+  else if (t.dataset.num) { state.settings = E.normalizeSettings(Object.assign({}, state.settings, { [t.dataset.num]: t.value })); save(); render(); }
+  else if (t.id === 's-hijri') { state.settings.showHijri = t.checked; save(); render(); }
+});
+$('#fab').addEventListener('click', () => openForm(null));
+
+// refresh when the day changes or the app comes back to the foreground
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D.today() !== today) render(); });
+setInterval(() => { if (D.today() !== today) render(); }, 60000);
+
+/* ---------------- boot ---------------- */
+const firstRun = load();
+setView(['home', 'list', 'plan', 'settings'].includes(ui.view) ? ui.view : 'home');
+if (firstRun) setTimeout(() => toast('هذه بيانات تجريبية — احذفها أو عدّلها من الإعدادات'), 600);
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+})();
+</script>
+</body>
+</html>
