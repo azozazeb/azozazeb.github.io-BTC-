@@ -1,5 +1,5 @@
 // Offline cache for التزاماتي. Bump VERSION when files change.
-const VERSION = 'iltizamati-v1';
+const VERSION = 'iltizamati-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

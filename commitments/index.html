@@ -287,7 +287,49 @@ details.more[open] summary::before{content:"－"}
 .callout.info{background:var(--accent-soft); color:var(--accent)}
 .acts{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0}
 .depo{display:flex; gap:8px; margin-top:8px}
-.depo input{flex:1}
+.depo input{flex:1; min-width:0}
+.depo .btn{padding:10px 12px; white-space:nowrap}
+
+/* commitments account (wallet) */
+.wallet{margin-top:12px}
+.wallet .wh{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.wallet .wt{display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px}
+.wallet .wt svg{color:var(--accent)}
+.link{border:0; background:transparent; color:var(--accent); font-weight:600; font-size:13.5px; padding:6px 2px; display:inline-flex; align-items:center; gap:4px; min-height:36px}
+.wallet .wbig{font-size:30px; font-weight:700; line-height:1.2; margin-top:6px}
+.stack{display:flex; height:10px; border-radius:10px; overflow:hidden; background:var(--line); margin-top:12px; gap:2px}
+.stack i{display:block; height:100%; min-width:3px; transition:width .5s ease}
+.stack .sur{background:var(--ok)}
+.wsplit{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px}
+.wsplit > div{background:var(--card-2); border:1px solid var(--line); border-radius:12px; padding:10px 12px}
+.wsplit .v{font-size:18px; font-weight:700; margin-top:2px}
+.wsplit .s{font-size:12px; color:var(--muted)}
+.wsplit .sur .v{color:var(--ok)}
+.wsplit .def .v{color:var(--bad)}
+.whints{display:flex; flex-direction:column; gap:6px; margin-top:12px}
+.whint{display:flex; gap:8px; align-items:flex-start; font-size:13.5px; color:var(--muted); line-height:1.5}
+.whint b{color:var(--text)}
+.whint .ic{flex:none; width:20px; height:20px; border-radius:6px; display:grid; place-items:center; font-size:12px; background:var(--ok-soft); color:var(--ok); margin-top:1px}
+.whint.bad .ic{background:var(--bad-soft); color:var(--bad)}
+.inj{margin-top:12px; font-size:12.5px; color:var(--muted)}
+.inj .bar{height:6px; margin-top:6px}
+.wbtns{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px}
+.kv3{grid-template-columns:1fr 1fr 1fr}
+.kv3 .v{font-size:15px}
+.share{display:flex; flex-direction:column; gap:4px; padding:10px 12px; border:1px solid var(--line); border-radius:12px}
+.share .top{display:flex; justify-content:space-between; gap:10px; font-size:14px}
+.share .top span:first-child{unicode-bidi:plaintext; text-align:start; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.share .top b{white-space:nowrap}
+.share .bar{height:6px; margin-top:2px}
+.share.sur .bar i{background:var(--ok)}
+.closable li .btn-s{flex:none}
+.amt-in{color:var(--ok); font-weight:700; white-space:nowrap}
+.amt-out{color:var(--bad); font-weight:700; white-space:nowrap}
+.plan-list{list-style:none; padding:0; margin:8px 0 0; display:flex; flex-direction:column; gap:4px; font-size:14px}
+.plan-list li{display:flex; justify-content:space-between; gap:10px}
+.plan-list li span:first-child{unicode-bidi:plaintext; text-align:start}
+.chk{display:flex; gap:10px; align-items:center; cursor:pointer; font-size:14px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; margin-bottom:10px}
+.chk input{width:20px; height:20px; min-height:0; flex:none; margin:0}
 .hist{list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:6px}
 .hist li{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; font-size:14px}
 .hist li .t{flex:1; min-width:0}
@@ -365,6 +407,8 @@ bdi{unicode-bidi:isolate}
 <dialog id="dlg-form" aria-labelledby="form-title"></dialog>
 <dialog id="dlg-item" aria-label="تفاصيل الالتزام"></dialog>
 <dialog id="dlg-pay" aria-labelledby="pay-title"></dialog>
+<dialog id="dlg-wallet" aria-label="حساب الالتزامات"></dialog>
+<dialog id="dlg-tx" aria-labelledby="tx-title"></dialog>
 <dialog id="dlg-confirm" aria-labelledby="cf-title"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"><div></div></div>
 <input type="file" id="import-file" accept=".json,application/json" hidden>
@@ -444,6 +488,7 @@ const CommitEngine = (() => {
           expected: round2(p.expected != null ? p.expected : p.amount),
           dueDate: D.valid(p.dueDate) ? p.dueDate : p.date,
           deducted: round2(Math.max(0, +p.deducted || 0)),
+          fromWallet: !!p.fromWallet,
           ...(p.adopted && +p.adopted.from >= 0 ? { adopted: { from: round2(p.adopted.from), to: round2(p.adopted.to) } } : {}),
         })),
     };
@@ -461,11 +506,25 @@ const CommitEngine = (() => {
     };
   }
 
-  function createState() { return { version: 1, settings: normalizeSettings(), items: [] }; }
+  function createState() { return { version: 2, settings: normalizeSettings(), items: [], wallet: { transactions: [] } }; }
+
+  // Wallet ledger: money injected into / withdrawn from the commitments account.
+  function normalizeTx(t) {
+    return { id: t.id ? String(t.id) : uid(), date: t.date, type: t.type === 'withdraw' ? 'withdraw' : 'deposit', amount: round2(Math.max(0, +t.amount || 0)), note: String(t.note || ''), ...(t.opening ? { opening: true } : {}) };
+  }
 
   function normalizeState(raw, today) {
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) throw new Error('ملف غير صالح: لا توجد قائمة التزامات');
-    return { version: 1, settings: normalizeSettings(raw.settings), items: raw.items.map(it => normalizeItem(it, today)) };
+    const items = raw.items.map(it => normalizeItem(it, today));
+    let transactions;
+    if (raw.wallet && Array.isArray(raw.wallet.transactions)) {
+      transactions = raw.wallet.transactions.filter(t => t && D.valid(t.date) && +t.amount > 0).map(normalizeTx);
+    } else {
+      // data from before the wallet existed: open it with what is already saved, so surplus starts at 0
+      const opening = sum(items, it => it.saved);
+      transactions = opening > 0 ? [normalizeTx({ date: today || D.today(), type: 'deposit', amount: opening, note: 'رصيد افتتاحي (مجموع المدّخر)', opening: true })] : [];
+    }
+    return { version: 2, settings: normalizeSettings(raw.settings), items, wallet: { transactions } };
   }
 
   /* ---------- core calculation ---------- */
@@ -635,23 +694,28 @@ const CommitEngine = (() => {
   function addItem(state, data, today) {
     const it = normalizeItem(Object.assign({}, data, { id: null, createdAt: today, priceHistory: [], payments: [] }), today);
     if (data.nextDue && D.valid(data.nextDue)) it.dueDay = D.parse(data.nextDue).d;
+    // money saved before the item was added must exist in the account
+    const funded = ensureFunds(state, it.saved, today, `مدّخر مسجّل مع «${it.name}»`, true);
     state.items.push(it);
+    Object.defineProperty(it, '_funded', { value: funded, enumerable: false, configurable: true }); // not saved
     return it;
   }
 
   // Changing the amount records a price change (old, new, date, %).
+  // Raising "saved" takes the difference from the surplus (topping up the account if short).
   function updateItem(state, id, patch, today) {
     const it = find(state, id);
-    const old = it.amount;
+    const old = it.amount, oldSaved = it.saved;
     const next = normalizeItem(Object.assign({}, it, patch, { id: it.id, priceHistory: it.priceHistory, payments: it.payments }), today);
     if (patch.nextDue && patch.nextDue !== it.nextDue) next.dueDay = D.parse(next.nextDue).d;
+    const funded = next.saved > oldSaved ? ensureFunds(state, round2(next.saved - oldSaved), today, `زيادة مدّخر «${next.name}»`, true) : 0;
     Object.assign(it, next);
     let change = null;
     if (next.amount !== old && old > 0) {
       recordPrice(it, old, next.amount, today);
       change = it.priceHistory[it.priceHistory.length - 1];
     }
-    return { item: it, change };
+    return { item: it, change, funded };
   }
 
   // Record a payment: deduct from saved, optionally adopt the actual amount
@@ -663,7 +727,10 @@ const CommitEngine = (() => {
     const expected = it.amount;
     const deducted = round2(Math.min(it.saved, paid));
     it.saved = round2(it.saved - deducted);
-    const pay = { id: uid(), date, amount: paid, expected, dueDate: it.nextDue, deducted };
+    // fromWallet (default): the money leaves the account; anything above the
+    // allocated amount comes out of the surplus.
+    const fromWallet = !(opts && opts.fromWallet === false);
+    const pay = { id: uid(), date, amount: paid, expected, dueDate: it.nextDue, deducted, fromWallet };
     if (opts && opts.adopt && paid !== expected && paid > 0) {
       recordPrice(it, expected, paid, date);
       it.amount = paid;
@@ -712,14 +779,126 @@ const CommitEngine = (() => {
     return { reverted: isLatest };
   }
 
-  function deposit(state, id, amount) {
+  /* ---------- commitments account (wallet) ---------- */
+  // balance  = injected − withdrawn − payments made from the account
+  // allocated = Σ saved of every commitment
+  // surplus  = balance − allocated (free money; negative = deficit)
+  function walletBalance(state) {
+    const tx = state.wallet.transactions;
+    const dep = sum(tx.filter(t => t.type === 'deposit'), t => t.amount);
+    const wd = sum(tx.filter(t => t.type === 'withdraw'), t => t.amount);
+    const paid = sum(state.items.flatMap(it => it.payments.filter(p => p.fromWallet)), p => p.amount);
+    const allocated = sum(state.items, it => it.saved);
+    const balance = round2(dep - wd - paid);
+    return { deposits: dep, withdrawals: wd, paid, balance, allocated, surplus: round2(balance - allocated) };
+  }
+
+  function addTx(state, t, today) {
+    const tx = normalizeTx(Object.assign({ date: today }, t, { id: null }));
+    if (!D.valid(tx.date)) tx.date = today;
+    if (tx.amount <= 0) throw new Error('المبلغ يجب أن يكون أكبر من صفر');
+    state.wallet.transactions.push(tx);
+    return tx;
+  }
+  function editTx(state, txId, patch) {
+    const t = state.wallet.transactions.find(x => x.id === txId);
+    if (!t) throw new Error('الحركة غير موجودة');
+    Object.assign(t, normalizeTx(Object.assign({}, t, patch, { id: t.id })));
+    if (!D.valid(t.date)) throw new Error('تاريخ غير صالح');
+    return t;
+  }
+  function deleteTx(state, txId) { state.wallet.transactions = state.wallet.transactions.filter(x => x.id !== txId); }
+
+  // Make sure `need` is available in the surplus; inject only the shortfall. Returns the injected amount.
+  function ensureFunds(state, need, today, note, opening) {
+    need = round2(need);
+    if (!(need > 0)) return 0;
+    const free = Math.max(0, walletBalance(state).surplus);
+    const short = round2(need - free);
+    if (short > 0) { addTx(state, { type: 'deposit', amount: short, date: today, note, opening: !!opening }, today); return short; }
+    return 0;
+  }
+
+  // Move money from the surplus into a commitment's savings.
+  function allocate(state, id, amount, today) {
     const it = find(state, id);
-    it.saved = round2(Math.max(0, it.saved + (+amount || 0)));
-    return it.saved;
+    amount = round2(+amount || 0);
+    if (!(amount > 0)) return { amount: 0, injected: 0 };
+    const injected = ensureFunds(state, amount, today, `ضخ مباشر لـ«${it.name}»`);
+    it.saved = round2(it.saved + amount);
+    return { amount, injected };
+  }
+  // Return savings from a commitment back to the surplus.
+  function unallocate(state, id, amount) {
+    const it = find(state, id);
+    const a = round2(Math.min(it.saved, Math.max(0, +amount || 0)));
+    it.saved = round2(it.saved - a);
+    return a;
+  }
+
+  // Proposed split of `budget` (default: the surplus) over active commitments.
+  //  'month': each gets this month's requirement, nearest due first
+  //  'due'  : fill whole remainders, nearest due first
+  function planDistribution(state, today, mode, budget) {
+    const left0 = budget != null ? round2(budget) : Math.max(0, walletBalance(state).surplus);
+    let left = left0;
+    const rows = state.items.filter(it => it.status === 'active')
+      .map(item => ({ item, c: computeItem(item, state.settings, today) }))
+      .filter(r => !r.c.ready)
+      .sort((a, b) => a.c.daysLeft - b.c.daysLeft || (a.item.priority === 'essential' ? -1 : 1));
+    const out = [];
+    for (const r of rows) {
+      if (left <= 0) break;
+      const want = mode === 'due' ? r.c.remaining : Math.min(r.c.monthly, r.c.remaining);
+      const give = round2(Math.min(want, left));
+      if (give > 0) { out.push({ id: r.item.id, name: r.item.name, amount: give, full: give >= r.c.remaining }); left = round2(left - give); }
+    }
+    return { allocations: out, total: round2(left0 - left), left };
+  }
+  function applyDistribution(state, allocations, today) {
+    for (const a of allocations) allocate(state, a.id, a.amount, today);
+  }
+
+  function walletSummary(state, today) {
+    const w = walletBalance(state);
+    const sum0 = summarize(state, today);
+    const shares = state.items.filter(it => it.saved > 0)
+      .map(it => ({ id: it.id, name: it.name, saved: it.saved, status: it.status, pct: w.balance > 0 ? round1(it.saved / w.balance * 100) : 0 }))
+      .sort((a, b) => b.saved - a.saved);
+    const surplusPct = w.balance > 0 ? round1(Math.max(0, w.surplus) / w.balance * 100) : 0;
+    // next calendar month: what its payments still need beyond what is already saved
+    const sch = schedule(state, today, 2);
+    const nm = sch.months[1];
+    const byId = Object.fromEntries(state.items.map(it => [it.id, it]));
+    const uncovered = sum(nm.items, o => {
+      const it = byId[o.id];
+      return o.date === it.nextDue ? Math.max(0, it.amount - it.saved) : o.amount;
+    });
+    const free = Math.max(0, w.surplus);
+    const nextMonth = { key: nm.key, start: nm.start, total: nm.total, count: nm.items.length, uncovered, cover: uncovered > 0 ? Math.min(1, free / uncovered) : 1 };
+    // commitments the surplus can fully close now (periodic ones first, then smallest)
+    const closable = sum0.rows.filter(r => r.item.status === 'active' && !r.c.ready && r.c.remaining > 0 && r.c.remaining <= free)
+      .sort((a, b) => (b.item.cycle > 1) - (a.item.cycle > 1) || a.c.remaining - b.c.remaining)
+      .map(r => ({ id: r.item.id, name: r.item.name, remaining: r.c.remaining, cycle: r.item.cycle, nextDue: r.item.nextDue, monthly: r.c.monthly }));
+    const monthStart = D.monthStart(today);
+    const injectedThisMonth = sum(state.wallet.transactions.filter(t => t.type === 'deposit' && !t.opening && t.date >= monthStart && t.date <= today), t => t.amount);
+    const monthlyNeed = sum0.totals.monthly;
+    return Object.assign(w, {
+      shares, surplusPct, nextMonth, closable, injectedThisMonth, monthlyNeed,
+      suggestedInjection: round2(Math.max(0, monthlyNeed - injectedThisMonth)),
+    });
   }
 
   function setStatus(state, id, status) { const it = find(state, id); it.status = status === 'paused' ? 'paused' : 'active'; return it; }
-  function removeItem(state, id) { state.items = state.items.filter(x => x.id !== id); }
+  // Deleting a commitment frees its savings into the surplus; payments it made
+  // from the account stay in the ledger as withdrawals so the balance is unchanged.
+  function removeItem(state, id) {
+    const it = state.items.find(x => x.id === id);
+    if (it) for (const p of it.payments.filter(p => p.fromWallet && p.amount > 0)) {
+      state.wallet.transactions.push(normalizeTx({ date: p.date, type: 'withdraw', amount: p.amount, note: `سداد «${it.name}» (التزام محذوف)` }));
+    }
+    state.items = state.items.filter(x => x.id !== id);
+  }
 
   /* ---------- demo data (relative to today so it always makes sense) ---------- */
   function demoState(today) {
@@ -728,14 +907,14 @@ const CommitEngine = (() => {
 
     const rentDue = D.addDays(today, 26);
     add({ name: 'إيجار الشقة', category: 'housing', amount: 3000, cycle: 1, nextDue: rentDue, saved: 1500, priority: 'essential', note: 'يُدفع للمالك تحويلًا' }, {
-      payments: [2, 1].map(i => { const due = D.addMonths(rentDue, -i); return { id: uid(), date: D.addDays(due, -1), amount: 3000, expected: 3000, dueDate: due, deducted: 3000 }; }),
+      payments: [2, 1].map(i => { const due = D.addMonths(rentDue, -i); return { id: uid(), date: D.addDays(due, -1), amount: 3000, expected: 3000, dueDate: due, deducted: 3000, fromWallet: false }; }),
     });
 
     const insDue = D.addDays(D.addMonths(today, 8), 12);
     const insLast = D.addMonths(insDue, -12);
     add({ name: 'تأمين السيارة', category: 'insurance', amount: 2400, cycle: 12, nextDue: insDue, saved: 600, priority: 'essential', note: 'شامل' }, {
       priceHistory: [{ date: insLast, from: 2140, to: 2400, pct: round1((2400 - 2140) / 2140 * 100) }],
-      payments: [{ id: uid(), date: insLast, amount: 2400, expected: 2140, dueDate: insLast, deducted: 2140, adopted: { from: 2140, to: 2400 } }],
+      payments: [{ id: uid(), date: insLast, amount: 2400, expected: 2140, dueDate: insLast, deducted: 2140, fromWallet: false, adopted: { from: 2140, to: 2400 } }],
     });
 
     add({ name: 'اشتراك النادي الرياضي', category: 'subs', amount: 450, cycle: 3, nextDue: D.addDays(today, 40), saved: 150, priority: 'optional', method: 'fixed' });
@@ -748,6 +927,11 @@ const CommitEngine = (() => {
     add({ name: 'تخزين سحابي سنوي', category: 'subs', amount: 360, cycle: 12, nextDue: D.addMonths(today, 5), saved: 360, priority: 'optional' }, {
       priceHistory: [{ date: cloudChange, from: 300, to: 360, pct: 20 }],
     });
+    // account history: two monthly injections; 3,310 is allocated, 690 left as surplus
+    st.wallet.transactions = [
+      { id: uid(), date: D.addDays(today, -30), type: 'deposit', amount: 2000, note: 'ضخ الشهر الماضي' },
+      { id: uid(), date: today, type: 'deposit', amount: 2000, note: 'ضخ هذا الشهر' },
+    ];
     return st;
   }
 
@@ -755,7 +939,8 @@ const CommitEngine = (() => {
     D, CATEGORIES, CYCLES, DEFAULT_SETTINGS, round2, ceil2, cycleLabel,
     normalizeItem, normalizeSettings, normalizeState, createState, demoState,
     monthsLeft, methodOf, computeItem, priceChange, pauseSavings, summarize, schedule,
-    sortRows, filterRows, addItem, updateItem, markPaid, editPayment, deletePayment, deposit, setStatus, removeItem,
+    sortRows, filterRows, addItem, updateItem, markPaid, editPayment, deletePayment, setStatus, removeItem,
+    walletBalance, walletSummary, addTx, editTx, deleteTx, allocate, unallocate, ensureFunds, planDistribution, applyDistribution,
   };
 })();
 </script>
@@ -924,9 +1109,10 @@ function renderHome(sum) {
       </div>
       <div class="subnote">${!t.activeCount ? 'لا توجد التزامات نشطة — اضغط ＋ لإضافة التزام' : 'لـ' + plural(t.activeCount, 'التزام نشط واحد', 'التزامين نشطين', 'التزامات نشطة', 'التزامًا نشطًا')}${t.dueNow > 0 ? ` · منها <b>${esc(moneyTxt(t.dueNow))}</b> مطلوب فورًا لمواعيد خلال شهر` : ''}</div>
     </div>
+    ${walletCard()}
     <div class="grid2">
       <div class="card stat">
-        <div class="lbl">المدّخر حاليًا</div>
+        <div class="lbl">المخصّص للالتزامات</div>
         <div class="v">${tw('h-saved', t.saved)}</div>
         <div class="bar ${savedPct >= 100 ? 'ok' : ''}" role="progressbar" aria-valuenow="${savedPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${savedPct}%"></i></div>
         <div class="s">${savedPct}% من ${esc(moneyTxt(t.target, true))} للدفعات القادمة</div>
@@ -941,6 +1127,188 @@ function renderHome(sum) {
     <div class="rows">${soon || '<div class="empty">لا شيء يستحق خلال 30 يومًا</div>'}</div>
     <div class="section-h"><h2>الأكثر ارتفاعًا في السعر</h2><span class="hint">راجعها، فاوض أو ألغِ</span></div>
     <div class="rows">${ups || '<div class="empty">لم يرتفع سعر أي التزام بعد</div>'}</div>`;
+}
+
+/* ---------------- commitments account (wallet) ---------------- */
+const WALLET_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M21 9h-6a3 3 0 0 0 0 6h6z"/><circle cx="16" cy="12" r=".6" fill="currentColor"/></svg>';
+const SHARE_MIX = [100, 78, 60, 46, 34, 24];
+const shareColor = i => `color-mix(in srgb, var(--accent) ${SHARE_MIX[Math.min(i, SHARE_MIX.length - 1)]}%, var(--card))`;
+const monthName = k => MONTHS[D.parse(k).m - 1];
+
+// allocation bar: each commitment's share of the balance, then the surplus
+function stackBar(w) {
+  if (w.balance <= 0) return '<div class="stack" aria-hidden="true"></div>';
+  const top = w.shares.slice(0, 5), rest = w.shares.slice(5).reduce((s, x) => s + x.saved, 0);
+  const seg = top.map((s, i) => `<i style="width:${s.saved / w.balance * 100}%;background:${shareColor(i)}" title="${esc(s.name)}"></i>`).join('')
+    + (rest > 0 ? `<i style="width:${rest / w.balance * 100}%;background:${shareColor(5)}"></i>` : '')
+    + (w.surplus > 0 ? `<i class="sur" style="width:${w.surplus / w.balance * 100}%"></i>` : '');
+  return `<div class="stack" aria-hidden="true">${seg}</div>`;
+}
+
+function walletHints(w, max = 3) {
+  const out = [];
+  if (w.surplus < 0) out.push(`<div class="whint bad"><span class="ic">!</span><span>المخصّص للالتزامات أكبر من رصيد الحساب بـ<b>${esc(moneyTxt(-w.surplus))}</b>. سجّل ضخًا أو خفّض المخصّص.</span></div>`);
+  if (w.surplus > 0) {
+    const nm = w.nextMonth;
+    if (nm.uncovered > 0) out.push(`<div class="whint"><span class="ic">↻</span><span>الفائض يغطي <b><bdi dir="ltr">${Math.round(nm.cover * 100)}%</bdi></b> من دفعات ${monthName(nm.start)} غير المغطاة (${esc(moneyTxt(nm.uncovered))})</span></div>`);
+    else if (nm.count) out.push(`<div class="whint"><span class="ic">✓</span><span>دفعات ${monthName(nm.start)} مغطاة بالمخصّص، والفائض حر بالكامل</span></div>`);
+    const c = w.closable[0];
+    if (c) out.push(`<div class="whint"><span class="ic">🔒</span><span>يكفي لإقفال «${esc(c.name)}» (متبقٍ ${esc(moneyTxt(c.remaining))})${w.closable.length > 1 ? ` و${plural(w.closable.length - 1, 'التزام آخر', 'التزامين آخرين', 'التزامات أخرى', 'التزامًا آخر')}` : ''}</span></div>`);
+  }
+  return out.slice(0, max).join('');
+}
+
+function walletCard() {
+  const w = E.walletSummary(state, today);
+  const injPct = w.monthlyNeed > 0 ? Math.min(100, Math.round(w.injectedThisMonth / w.monthlyNeed * 100)) : 100;
+  const allocPct = w.balance > 0 ? Math.round(Math.min(w.allocated, w.balance) / w.balance * 100) : 0;
+  const empty = !w.deposits && !w.allocated;
+  return `<div class="card wallet">
+    <div class="wh"><div class="wt">${WALLET_ICON}حساب الالتزامات</div><button class="link" data-act="wallet">التفاصيل ${ICON.chev}</button></div>
+    ${empty ? `<p class="muted" style="font-size:14px;margin:10px 0 0">سجّل المبالغ التي تضخها في حساب الالتزامات لترى نصيب كل التزام والفائض الذي يمكنك الاستفادة منه.</p>` : `
+    <div class="lbl" style="margin-top:6px">الرصيد</div>
+    <div class="wbig">${tw('w-bal', w.balance)}</div>
+    ${stackBar(w)}
+    <div class="wsplit">
+      <div><div class="lbl">مخصّص للالتزامات</div><div class="v">${tw('w-alloc', w.allocated)}</div><div class="s"><bdi dir="ltr">${allocPct}%</bdi> من الرصيد</div></div>
+      <div class="${w.surplus < 0 ? 'def' : 'sur'}"><div class="lbl">${w.surplus < 0 ? 'عجز' : 'الفائض'}</div><div class="v">${tw('w-sur', Math.abs(w.surplus))}</div><div class="s">${w.surplus < 0 ? 'المخصّص أكبر من الرصيد' : `<bdi dir="ltr">${nf2.format(w.surplusPct)}%</bdi> من الرصيد · حر للاستخدام`}</div></div>
+    </div>
+    <div class="whints">${walletHints(w, 2)}</div>
+    <div class="inj">ضُخ هذا الشهر ${esc(moneyTxt(w.injectedThisMonth))} من ${esc(moneyTxt(w.monthlyNeed))} المطلوب شهريًا
+      <div class="bar ${injPct >= 100 ? 'ok' : ''}"><i style="width:${injPct}%"></i></div></div>`}
+    <div class="wbtns">
+      <button class="btn primary" data-act="tx-new" data-type="deposit">＋ ضخ مبلغ</button>
+      <button class="btn" data-act="wallet" ${w.surplus > 0 ? '' : 'disabled style="opacity:.55"'}>استفد من الفائض</button>
+    </div>
+  </div>`;
+}
+
+function renderWallet() {
+  const dlg = $('#dlg-wallet');
+  const w = E.walletSummary(state, today);
+  const byId = Object.fromEntries(state.items.map(it => [it.id, it]));
+  const shares = w.shares.map((s, i) => `<div class="share">
+      <div class="top"><span><span class="dot" style="background:${shareColor(i)}"></span>${esc(s.name)}${s.status === 'paused' ? ' · موقوف' : ''}</span><span><b>${esc(moneyTxt(s.saved))}</b> · <bdi dir="ltr">${nf2.format(s.pct)}%</bdi></span></div>
+      <div class="bar"><i style="width:${Math.min(100, s.pct)}%;background:${shareColor(i)}"></i></div></div>`).join('');
+  const surRow = w.balance > 0 ? `<div class="share sur"><div class="top"><span><span class="dot" style="background:var(--ok)"></span>الفائض (غير مخصّص)</span><span><b>${esc(moneyTxt(w.surplus))}</b> · <bdi dir="ltr">${nf2.format(w.surplusPct)}%</bdi></span></div>
+      <div class="bar"><i style="width:${w.surplusPct}%"></i></div></div>` : '';
+  const closable = w.closable.slice(0, 6).map(c => `<li><div class="t"><div><b>${esc(c.name)}</b></div>
+      <div class="s">متبقٍ ${esc(moneyTxt(c.remaining))} · ${E.cycleLabel(c.cycle)} · <bdi>${dateG(c.nextDue, true)}</bdi></div></div>
+      <button class="btn-s opt" data-act="close-item" data-id="${esc(c.id)}">أقفل</button></li>`).join('');
+  // ledger: injections, withdrawals and payments made from the account
+  const ledger = [
+    ...state.wallet.transactions.map(t => ({ kind: t.type, date: t.date, amount: t.amount, note: t.note, id: t.id })),
+    ...state.items.flatMap(it => it.payments.filter(p => p.fromWallet).map(p => ({ kind: 'payment', date: p.date, amount: p.amount, note: `سداد «${it.name}»`, itemId: it.id }))),
+  ].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).slice(0, 40);
+  const ledgerHtml = ledger.map(l => `<li><div class="t">
+      <div>${l.kind === 'deposit' ? 'ضخ' : l.kind === 'withdraw' ? 'سحب' : 'سداد'}${l.note && l.kind !== 'payment' ? ` · <span style="unicode-bidi:plaintext">${esc(l.note)}</span>` : l.kind === 'payment' ? ` · ${esc(byId[l.itemId] ? byId[l.itemId].name : '')}` : ''}</div>
+      <div class="s"><bdi>${dateG(l.date)}</bdi></div></div>
+      <span class="${l.kind === 'deposit' ? 'amt-in' : 'amt-out'}"><bdi dir="ltr">${l.kind === 'deposit' ? '+' : '−'}${fmt(l.amount)}</bdi></span>
+      ${l.kind === 'payment' ? '' : `<button class="icon-btn" data-act="tx-edit" data-tx="${esc(l.id)}" aria-label="تعديل الحركة">${ICON.edit}</button>`}</li>`).join('');
+
+  dlg.innerHTML = `<div class="sheet">
+    <div class="sheet-h"><h3>حساب الالتزامات</h3><button class="x" data-close-w aria-label="إغلاق">${ICON.close}</button></div>
+    <div class="sheet-b">
+      <div class="kv kv3" style="margin-top:0">
+        <div><div class="lbl">الرصيد</div><div class="v">${money(w.balance)}</div></div>
+        <div><div class="lbl">مخصّص</div><div class="v">${money(w.allocated)}</div></div>
+        <div><div class="lbl">${w.surplus < 0 ? 'عجز' : 'الفائض'}</div><div class="v" style="color:var(--${w.surplus < 0 ? 'bad' : 'ok'})">${money(Math.abs(w.surplus))}</div></div>
+      </div>
+      ${stackBar(w)}
+      ${w.surplus < 0 ? `<div class="callout bad mt8">المخصّص للالتزامات أكبر من الرصيد بـ${esc(moneyTxt(-w.surplus))}. إن كان المال موجودًا فعلًا سجّله ضخًا.
+        <div class="mt8"><button class="btn-s" data-act="settle">سجّل ضخ تسوية بـ${esc(moneyTxt(-w.surplus))}</button></div></div>` : ''}
+      <div class="wbtns">
+        <button class="btn primary" data-act="tx-new" data-type="deposit">＋ ضخ مبلغ</button>
+        <button class="btn" data-act="tx-new" data-type="withdraw">سحب</button>
+      </div>
+      <div class="inj">ضُخ هذا الشهر ${esc(moneyTxt(w.injectedThisMonth))} من ${esc(moneyTxt(w.monthlyNeed))} المطلوب شهريًا${w.suggestedInjection > 0 ? ` · المتبقي ${esc(moneyTxt(w.suggestedInjection))}` : ' ✓'}</div>
+
+      <div class="h3s">الاستفادة من الفائض</div>
+      ${w.surplus > 0 ? `
+        <div class="whints" style="margin-top:0">${walletHints(w, 1)}</div>
+        <div class="acts" style="margin-top:10px">
+          <button class="btn" data-act="dist" data-mode="month">وزّعه لمطلوب هذا الشهر</button>
+          <button class="btn" data-act="dist" data-mode="due">قدّم الأقرب موعدًا</button>
+        </div>
+        <div class="muted" style="font-size:12.5px">أو اتركه فائضًا: يبقى في الحساب لدفعات ${monthName(w.nextMonth.start)} القادم.</div>
+        ${closable ? `<div class="h3s">التزامات يكفي الفائض لإقفالها الآن</div><ul class="hist closable">${closable}</ul>` : ''}`
+      : `<div class="empty">${w.surplus < 0 ? 'لا يوجد فائض — يوجد عجز' : 'لا يوجد فائض الآن. كل ما في الحساب مخصّص للالتزامات.'}</div>`}
+
+      <div class="h3s">نصيب كل التزام من الرصيد</div>
+      ${shares || surRow ? `<div class="rows">${shares}${surRow}</div>` : '<div class="empty">لا يوجد مال مخصّص بعد</div>'}
+
+      <div class="h3s">سجل الحساب</div>
+      ${ledgerHtml ? `<ul class="hist">${ledgerHtml}</ul>` : '<div class="empty">لا حركات بعد — ابدأ بضخ مبلغ</div>'}
+    </div></div>`;
+  runTweens(dlg);
+}
+function openWallet() { renderWallet(); openDialog($('#dlg-wallet')); }
+
+// Inject / withdraw / edit a ledger entry. New injections can be distributed right away.
+function openTx(type, txId) {
+  const t = txId ? state.wallet.transactions.find(x => x.id === txId) : null;
+  if (t) type = t.type;
+  const w = E.walletSummary(state, today);
+  const isDep = type === 'deposit';
+  const dlg = $('#dlg-tx');
+  const pre = t ? t.amount : isDep ? (w.suggestedInjection || '') : '';
+  dlg.innerHTML = `<form class="sheet" novalidate>
+    <div class="sheet-h"><h3 id="tx-title">${t ? 'تعديل حركة' : isDep ? 'ضخ مبلغ في حساب الالتزامات' : 'سحب من الحساب'}</h3><button type="button" class="x" data-close aria-label="إغلاق">${ICON.close}</button></div>
+    <div class="sheet-b">
+      <div class="row2f">
+        <div class="field"><label for="t-amt">المبلغ (ر.س)</label><input id="t-amt" inputmode="decimal" dir="ltr" value="${pre}" autocomplete="off" placeholder="0"><div class="err">أدخل مبلغًا أكبر من صفر</div></div>
+        <div class="field"><label for="t-date">التاريخ</label><input id="t-date" type="date" dir="ltr" value="${t ? t.date : today}"></div>
+      </div>
+      <div class="field"><label for="t-note">ملاحظة</label><input id="t-note" value="${esc(t ? t.note : '')}" placeholder="${isDep ? 'مثل: من راتب الشهر' : 'اختياري'}" autocomplete="off"></div>
+      ${!t && isDep ? `<div class="field"><span class="flabel">بعد الضخ</span>
+        <div class="seg" role="group" aria-label="توزيع المبلغ"><button type="button" data-dm="month" aria-pressed="true">وزّعه لمطلوب الشهر</button><button type="button" data-dm="due" aria-pressed="false">الأقرب موعدًا</button><button type="button" data-dm="none" aria-pressed="false">اتركه فائضًا</button></div></div>
+        <div class="callout info" id="t-plan"></div>
+        ${w.suggestedInjection > 0 ? `<div class="muted" style="font-size:12.5px">المقترح ${esc(moneyTxt(w.suggestedInjection))} = المطلوب شهريًا ناقص ما ضُخ هذا الشهر.</div>` : ''}` : ''}
+      ${!t && !isDep ? `<div class="callout info" id="t-plan"></div>` : ''}
+    </div>
+    <div class="sheet-f"><button type="submit" class="btn primary">${t ? 'حفظ' : isDep ? 'تأكيد الضخ' : 'تأكيد السحب'}</button>
+      ${t ? '<button type="button" class="btn danger" data-del>حذف</button>' : ''}<button type="button" class="btn ghost" data-close>إلغاء</button></div></form>`;
+  const form = $('form', dlg), amt = $('#t-amt', form);
+  let mode = 'month';
+  const plan = () => {
+    const box = $('#t-plan', form); if (!box) return null;
+    const a = parseFloat(amt.value);
+    if (!isDep) {
+      box.className = 'callout ' + (a > Math.max(0, w.surplus) ? 'warn' : 'info');
+      box.textContent = a > Math.max(0, w.surplus) ? `السحب أكبر من الفائض (${moneyTxt(Math.max(0, w.surplus))}) — سيظهر عجز في الحساب.` : `يُسحب من الفائض المتاح (${moneyTxt(Math.max(0, w.surplus))}).`;
+      return null;
+    }
+    if (!(a > 0)) { box.textContent = 'أدخل المبلغ لترى توزيعه'; return null; }
+    if (mode === 'none') { box.textContent = `يبقى المبلغ كله فائضًا، فيصير الفائض ${moneyTxt(Math.max(0, w.surplus) + a)}.`; return null; }
+    const p = E.planDistribution(state, today, mode, a);
+    box.innerHTML = p.allocations.length
+      ? `<ul class="plan-list">${p.allocations.map(x => `<li><span>${esc(x.name)}${x.full ? ' ✓' : ''}</span><b>${esc(moneyTxt(x.amount))}</b></li>`).join('')}</ul>${p.left > 0 ? `<div class="mt8">ويبقى ${esc(moneyTxt(p.left))} فائضًا.</div>` : ''}`
+      : 'لا يوجد التزام يحتاج مبلغًا الآن — سيبقى فائضًا.';
+    return p;
+  };
+  $$('[data-dm]', form).forEach(b => b.onclick = () => { mode = b.dataset.dm; $$('[data-dm]', form).forEach(x => x.setAttribute('aria-pressed', x === b)); plan(); });
+  amt.oninput = () => { amt.closest('.field').classList.remove('invalid'); plan(); };
+  $$('[data-close]', form).forEach(b => b.onclick = () => closeDialog(dlg));
+  const del = $('[data-del]', form);
+  if (del) del.onclick = async () => {
+    if (!(await confirmBox({ title: 'حذف الحركة', body: '<p style="margin:0">ستُحذف الحركة من سجل الحساب ويتغيّر الرصيد والفائض.</p>', ok: 'حذف', danger: true }))) return;
+    E.deleteTx(state, t.id); save(); closeDialog(dlg); render(); toast('حُذفت الحركة');
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const a = parseFloat(amt.value), date = $('#t-date', form).value, note = $('#t-note', form).value.trim();
+    if (!(a > 0)) { amt.closest('.field').classList.add('invalid'); amt.focus(); return; }
+    if (t) { E.editTx(state, t.id, { amount: a, date: D.valid(date) ? date : t.date, note }); toast('عُدّلت الحركة'); }
+    else {
+      E.addTx(state, { type, amount: a, date: D.valid(date) ? date : today, note }, today);
+      const p = isDep && mode !== 'none' ? E.planDistribution(state, today, mode, a) : null;
+      if (p && p.allocations.length) E.applyDistribution(state, p.allocations, today);
+      toast(isDep ? `ضُخ ${moneyTxt(a)}${p && p.total ? ` · وُزّع ${moneyTxt(p.total)}` : ''}` : `سُحب ${moneyTxt(a)}`);
+    }
+    save(); closeDialog(dlg); render();
+  };
+  plan();
+  openDialog(dlg);
 }
 
 function itemCard(r) {
@@ -1073,6 +1441,7 @@ function render() {
   if (ui.view === 'settings') renderSettings();
   runTweens($('#v-' + ui.view));
   if (ui.openId && $('#dlg-item').open) renderDetail(ui.openId);
+  if ($('#dlg-wallet').open) renderWallet();
 }
 
 function setView(v) {
@@ -1143,7 +1512,8 @@ function openForm(id) {
       <div class="field"><span class="flabel">الأولوية</span>
         <div class="seg" role="group" aria-label="الأولوية"><button type="button" data-pri="essential" aria-pressed="${v.priority === 'essential'}">أساسي</button><button type="button" data-pri="optional" aria-pressed="${v.priority === 'optional'}">اختياري</button></div></div>
       <details class="more" ${it ? 'open' : ''}><summary>تفاصيل إضافية</summary>
-        <div class="field"><label for="f-saved">المدّخر حتى الآن (ر.س)</label><input id="f-saved" name="saved" inputmode="decimal" dir="ltr" value="${v.saved || ''}" placeholder="0" autocomplete="off"></div>
+        <div class="field"><label for="f-saved">المدّخر حتى الآن (ر.س)</label><input id="f-saved" name="saved" inputmode="decimal" dir="ltr" value="${v.saved || ''}" placeholder="0" autocomplete="off">
+          <div class="muted" style="font-size:12px;margin-top:4px">يُؤخذ من فائض حساب الالتزامات، وإن لم يكفِ يُسجَّل الفرق ضخًا في الحساب.</div></div>
         <div class="field"><span class="flabel">طريقة الحساب</span>
           <div class="seg" role="group" aria-label="طريقة الحساب"><button type="button" data-meth="" aria-pressed="${!v.method}">الافتراضي (${methodName(state.settings.defaultMethod)})</button><button type="button" data-meth="due" aria-pressed="${v.method === 'due'}">حسب الموعد</button><button type="button" data-meth="fixed" aria-pressed="${v.method === 'fixed'}">ثابت</button></div></div>
         ${it ? `<div class="field"><span class="flabel">الحالة</span><div class="seg" role="group" aria-label="الحالة"><button type="button" data-stat="active" aria-pressed="${v.status === 'active'}">نشط</button><button type="button" data-stat="paused" aria-pressed="${v.status === 'paused'}">موقوف</button></div></div>` : ''}
@@ -1190,14 +1560,14 @@ function openForm(id) {
     bad.forEach(id => $('#' + id, form).closest('.field').classList.add('invalid'));
     if (bad.length) { $('#' + bad[0], form).focus(); return; }
     if (it) {
-      const { change } = E.updateItem(state, it.id, d, today);
+      const { change, funded } = E.updateItem(state, it.id, d, today);
       save(); closeDialog(dlg); render();
-      toast(change ? `سُجّل تغيّر السعر: ${change.pct > 0 ? '+' : ''}${nf2.format(change.pct)}%` : 'حُفظ التعديل');
+      toast((change ? `سُجّل تغيّر السعر: ${change.pct > 0 ? '+' : ''}${nf2.format(change.pct)}%` : 'حُفظ التعديل') + (funded ? ` · سُجّل ضخ ${moneyTxt(funded)}` : ''));
     } else {
-      E.addItem(state, d, today);
+      const added = E.addItem(state, d, today);
       save(); closeDialog(dlg);
       if (ui.view === 'settings' || ui.view === 'plan') setView('list'); else render();
-      toast('أُضيف الالتزام');
+      toast('أُضيف الالتزام' + (added._funded ? ` · سُجّل ضخ ${moneyTxt(added._funded)} لمدّخره` : ''));
     }
   };
   preview();
@@ -1224,12 +1594,13 @@ function renderDetail(id) {
 
   const pays = it.payments.slice().reverse().map((p, i) => `<li>
       <div class="t"><div><b>${money(p.amount)}</b>${p.amount !== p.expected ? ` <span class="muted" style="font-size:12.5px">(المتوقع ${esc(moneyTxt(p.expected))})</span>` : ''}</div>
-      <div class="s"><bdi>${dateG(p.date)}</bdi> · عن موعد <bdi>${dateG(p.dueDate)}</bdi>${p.deducted ? ` · خُصم من المدّخر ${esc(moneyTxt(p.deducted))}` : ''}</div></div>
+      <div class="s"><bdi>${dateG(p.date)}</bdi> · عن موعد <bdi>${dateG(p.dueDate)}</bdi>${p.deducted ? ` · خُصم من المدّخر ${esc(moneyTxt(p.deducted))}` : ''} · ${p.fromWallet ? 'من حساب الالتزامات' : 'من خارج الحساب'}</div></div>
       <button class="icon-btn" data-act="pay-edit" data-pid="${esc(p.id)}" aria-label="تعديل السجل">${ICON.edit}</button>
       <button class="icon-btn" data-act="pay-del" data-pid="${esc(p.id)}" data-latest="${i === 0}" aria-label="حذف السجل">${ICON.trash}</button></li>`).join('');
   const prices = it.priceHistory.slice().reverse().map(h => `<li><div class="t"><div>${esc(moneyTxt(h.from))} ← <b>${esc(moneyTxt(h.to))}</b></div><div class="s"><bdi>${dateG(h.date)}</bdi></div></div>
       ${h.pct != null ? `<span class="pill ${h.pct > 0 ? 'bad' : 'ok'}">${h.pct > 0 ? '▲ ' : '▼ '}<bdi dir="ltr">${h.pct > 0 ? '+' : '−'}${nf2.format(Math.abs(h.pct))}%</bdi></span>` : ''}</li>`).join('');
 
+  const surplus = E.walletBalance(state).surplus;
   dlg.innerHTML = `<div class="sheet">
     <div class="sheet-h"><div style="min-width:0"><h3>${esc(it.name)}</h3><div class="muted" style="font-size:13px">${E.CATEGORIES[it.category]} · ${it.priority === 'optional' ? 'اختياري' : 'أساسي'} · ${E.cycleLabel(it.cycle)}</div></div>
       <button class="x" data-close aria-label="إغلاق">${ICON.close}</button></div>
@@ -1243,11 +1614,16 @@ function renderDetail(id) {
       </div>
       <div class="lbl">المدّخر: <b style="color:var(--text)">${money(it.saved)}</b> من ${esc(moneyTxt(it.amount))} (${pct}%)${c.remaining > 0 ? ` · ينقص ${esc(moneyTxt(c.remaining))}` : ''}</div>
       <div class="bar ${BAR[c.status] || ''}" style="margin-top:8px"><i style="width:${pct}%"></i></div>
+      <div class="muted mt8" style="font-size:12.5px">فائض حساب الالتزامات المتاح: <b style="color:var(--${surplus < 0 ? 'bad' : 'ok'})">${esc(moneyTxt(surplus))}</b></div>
       <div class="depo">
-        <input id="depo-amt" inputmode="decimal" dir="ltr" placeholder="مبلغ" aria-label="مبلغ الإضافة للمدّخر" autocomplete="off">
-        <button class="btn" data-act="deposit">أضف للمدّخر</button>
+        <input id="depo-amt" inputmode="decimal" dir="ltr" placeholder="مبلغ" aria-label="المبلغ" autocomplete="off">
+        <button class="btn" data-act="allocate">خصّص من الفائض</button>
+        ${it.saved > 0 ? '<button class="btn ghost" data-act="unallocate">أرجِع</button>' : ''}
       </div>
-      ${c.monthly > 0 && c.status !== 'paused' ? `<button class="btn-s mt8" data-act="deposit-month">＋ ادّخرت مطلوب هذا الشهر (${esc(moneyTxt(c.monthly))})</button>` : ''}
+      <div class="btn-row mt8">
+        ${c.monthly > 0 && c.status !== 'paused' ? `<button class="btn-s" data-act="deposit-month">＋ مطلوب هذا الشهر (${esc(moneyTxt(c.monthly))})</button>` : ''}
+        ${c.remaining > 0 && c.status !== 'paused' && c.remaining <= surplus && c.remaining !== c.monthly ? `<button class="btn-s opt" data-act="close-item" data-id="${esc(it.id)}">أقفله من الفائض (${esc(moneyTxt(c.remaining))})</button>` : ''}
+      </div>
       <div class="acts">
         <button class="btn ok" data-act="paid">تم السداد</button>
         <button class="btn" data-act="edit">تعديل</button>
@@ -1283,6 +1659,7 @@ function openPay(id, payId) {
       ${p ? '<div class="callout info">تعديل المبلغ يعيد حساب ما خُصم من المدّخر.</div>' : `
       <label id="adopt-wrap" class="callout warn" style="display:none;gap:10px;align-items:center;cursor:pointer">
         <input type="checkbox" id="p-adopt" checked style="width:20px;height:20px;min-height:0;flex:none"> <span id="adopt-txt"></span></label>
+      <label class="chk"><input type="checkbox" id="p-wallet" checked> دُفع من حساب الالتزامات</label>
       <div class="callout info" id="p-info"></div>`}
     </div>
     <div class="sheet-f"><button type="submit" class="btn ${p ? 'primary' : 'ok'}">${p ? 'حفظ' : 'تأكيد السداد'}</button><button type="button" class="btn ghost" data-close>إلغاء</button></div></form>`;
@@ -1294,7 +1671,13 @@ function openPay(id, payId) {
     const ok = a >= 0;
     const ded = ok ? Math.min(it.saved, a) : 0;
     const next = D.addMonths(it.nextDue, it.cycle, it.dueDay);
-    $('#p-info', form).innerHTML = `سيُخصم ${esc(moneyTxt(ded))} من المدّخر، ويصبح الموعد القادم <bdi>${dateG(next)}</bdi>.`;
+    const fromW = $('#p-wallet', form).checked;
+    const extra = ok ? E.round2(a - ded) : 0;
+    const sur = E.walletBalance(state).surplus;
+    $('#p-info', form).innerHTML = (fromW
+      ? `سيُخصم ${esc(moneyTxt(ded))} من مخصّص الالتزام${extra > 0 ? ` و${esc(moneyTxt(extra))} من الفائض${extra > Math.max(0, sur) ? ' (الفائض لا يكفي فسيظهر عجز)' : ''}` : ''}.`
+      : `دُفع من خارج الحساب: المخصّص (${esc(moneyTxt(ded))}) يرجع إلى الفائض.`)
+      + ` الموعد القادم <bdi>${dateG(next)}</bdi>.`;
     const w = $('#adopt-wrap', form);
     if (ok && a > 0 && E.round2(a) !== it.amount) {
       const pct = (a - it.amount) / it.amount * 100;
@@ -1303,6 +1686,7 @@ function openPay(id, payId) {
     } else w.style.display = 'none';
   };
   amtEl.oninput = () => { amtEl.closest('.field').classList.remove('invalid'); upd(); };
+  if (!p) $('#p-wallet', form).onchange = upd;
   $$('[data-close]', form).forEach(b => b.onclick = () => closeDialog(dlg));
   form.onsubmit = e => {
     e.preventDefault();
@@ -1311,7 +1695,7 @@ function openPay(id, payId) {
     if (p) { E.editPayment(state, id, p.id, { amount: a, date }); toast('عُدّل السجل'); }
     else {
       const adopt = $('#adopt-wrap', form).style.display !== 'none' && $('#p-adopt', form).checked;
-      E.markPaid(state, id, { date: D.valid(date) ? date : today, amount: a, adopt }, today);
+      E.markPaid(state, id, { date: D.valid(date) ? date : today, amount: a, adopt, fromWallet: $('#p-wallet', form).checked }, today);
       toast(`سُجّل السداد · الموعد القادم ${dateG(state.items.find(x => x.id === id).nextDue)}`);
     }
     save(); closeDialog(dlg); render();
@@ -1350,15 +1734,46 @@ async function handleAction(act, el) {
       }
       break;
     }
-    case 'deposit': {
+    case 'allocate': case 'unallocate': {
       const inp = $('#depo-amt'); const a = parseFloat(inp.value);
-      if (!(a > 0)) { inp.focus(); toast('أدخل مبلغًا للإضافة'); return; }
-      E.deposit(state, id, a); save(); render(); toast(`أُضيف ${moneyTxt(a)} للمدّخر`);
+      if (!(a > 0)) { inp.focus(); toast('أدخل المبلغ أولًا'); return; }
+      if (act === 'unallocate') { const r = E.unallocate(state, id, a); save(); render(); toast(`أُرجع ${moneyTxt(r)} إلى الفائض`); break; }
+      const r = E.allocate(state, id, a, today); save(); render();
+      toast(`خُصّص ${moneyTxt(a)}${r.injected ? ` · سُجّل ضخ ${moneyTxt(r.injected)} لأن الفائض لم يكفِ` : ''}`);
       break;
     }
     case 'deposit-month': {
       const c = E.computeItem(state.items.find(x => x.id === id), state.settings, today);
-      E.deposit(state, id, c.monthly); save(); render(); toast(`أُضيف ${moneyTxt(c.monthly)} للمدّخر`);
+      const r = E.allocate(state, id, c.monthly, today); save(); render();
+      toast(`خُصّص ${moneyTxt(c.monthly)}${r.injected ? ` · سُجّل ضخ ${moneyTxt(r.injected)}` : ''}`);
+      break;
+    }
+    case 'close-item': {
+      const it = state.items.find(x => x.id === id);
+      const c = E.computeItem(it, state.settings, today);
+      const ok = await confirmBox({ title: `إقفال «${it.name}»`, ok: 'أقفله',
+        body: `<p style="margin:0">يُخصَّص المتبقي <b>${esc(moneyTxt(c.remaining))}</b> من الفائض، فيصبح الالتزام جاهزًا ✓ ولا يحتاج ادخارًا شهريًا حتى موعد <bdi>${dateG(it.nextDue)}</bdi>${c.monthly > 0 ? `، ويوفّر عليك ${esc(moneyTxt(c.monthly))} من المطلوب الشهري` : ''}.</p>` });
+      if (!ok) return;
+      E.allocate(state, id, c.remaining, today); save(); render(); toast(`أُقفل «${it.name}» — جاهز ✓`);
+      break;
+    }
+    case 'wallet': openWallet(); break;
+    case 'tx-new': openTx(el.dataset.type); break;
+    case 'tx-edit': openTx(null, el.dataset.tx); break;
+    case 'settle': {
+      const w = E.walletBalance(state);
+      if (w.surplus < 0) { E.addTx(state, { type: 'deposit', amount: -w.surplus, note: 'تسوية رصيد', opening: true }, today); save(); render(); toast('سُجّل ضخ التسوية'); }
+      break;
+    }
+    case 'dist': {
+      const mode = el.dataset.mode;
+      const p = E.planDistribution(state, today, mode);
+      if (!p.allocations.length) { toast('لا يوجد التزام يحتاج مبلغًا الآن'); return; }
+      const ok = await confirmBox({ title: mode === 'due' ? 'تقديم الأقرب موعدًا من الفائض' : 'توزيع الفائض لمطلوب هذا الشهر', ok: 'وزّع',
+        body: `<ul class="plan-list">${p.allocations.map(x => `<li><span>${esc(x.name)}${x.full ? ' ✓ يكتمل' : ''}</span><b>${esc(moneyTxt(x.amount))}</b></li>`).join('')}</ul>
+          <p class="muted" style="margin:10px 0 0;font-size:13.5px">المجموع ${esc(moneyTxt(p.total))}${p.left > 0 ? ` ويبقى ${esc(moneyTxt(p.left))} فائضًا` : ''}.</p>` });
+      if (!ok) return;
+      E.applyDistribution(state, p.allocations, today); save(); render(); toast(`وُزّع ${moneyTxt(p.total)} من الفائض`);
       break;
     }
     case 'pay-edit': openPay(id, el.dataset.pid); break;
@@ -1423,6 +1838,7 @@ document.addEventListener('click', e => {
   const st = t.closest('[data-set]');
   if (st) { state.settings[st.dataset.set] = st.dataset.val; save(); render(); return; }
   if (t.closest('#dlg-item [data-close]')) closeDialog($('#dlg-item'));
+  if (t.closest('[data-close-w]')) closeDialog($('#dlg-wallet'));
 });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('article[data-open]')) { e.preventDefault(); openItem(e.target.dataset.open); }
