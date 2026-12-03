@@ -284,3 +284,124 @@ test('requirements round up to the halala', () => {
   const st = stateWith([{ name: 'x', amount: 1000, cycle: 3, nextDue: '2027-03-01', method: 'fixed' }]);
   assert.equal(calc(st).monthly, 333.34);
 });
+
+/* ------------------------------------------------- commitments account (wallet) */
+test('wallet: balance, allocated, surplus and shares per commitment', () => {
+  const st = E.demoState(TODAY);
+  const w = E.walletSummary(st, TODAY);
+  assert.equal(w.deposits, 4000);
+  assert.equal(w.allocated, 3310);
+  assert.equal(w.balance, 4000);
+  assert.equal(w.surplus, 690);
+  assert.equal(w.surplusPct, 17.3);
+  assert.equal(w.shares[0].name, 'إيجار الشقة');
+  assert.equal(w.shares[0].pct, 37.5);           // 1500 / 4000
+  assert.equal(w.injectedThisMonth, 2000);       // only the deposit dated this month
+});
+
+test('wallet: paying from the account lowers the balance; excess comes from surplus', () => {
+  const st = E.createState();
+  E.addTx(st, { type: 'deposit', amount: 2000 }, TODAY);
+  const it = E.addItem(st, annual({ amount: 1200, saved: 1000, nextDue: '2026-12-10' }), TODAY);
+  assert.equal(it._funded, 0);                   // 1,000 came from the 2,000 deposited
+  assert.equal(E.walletBalance(st).surplus, 1000);
+  const p = E.markPaid(st, it.id, { amount: 1300 }, TODAY);
+  const w = E.walletBalance(st);
+  assert.equal(w.balance, 700);
+  assert.equal(w.allocated, 0);
+  assert.equal(w.surplus, 700);                  // 1000 − (1300 − 1000)
+  E.deletePayment(st, it.id, p.id);              // undo restores everything
+  assert.deepEqual(plain(E.walletBalance(st)), { deposits: 2000, withdrawals: 0, paid: 0, balance: 2000, allocated: 1000, surplus: 1000 });
+  // paid from outside: the allocated money is released to the surplus
+  E.markPaid(st, it.id, { amount: 1200, fromWallet: false }, TODAY);
+  assert.equal(E.walletBalance(st).balance, 2000);
+  assert.equal(E.walletBalance(st).surplus, 2000);
+});
+
+test('wallet: allocating more than the surplus injects only the shortfall', () => {
+  const st = E.createState();
+  E.addTx(st, { type: 'deposit', amount: 300, note: 'x' }, TODAY);
+  const it = E.addItem(st, annual({ nextDue: '2027-06-01' }), TODAY);
+  const r = E.allocate(st, it.id, 500, TODAY);
+  assert.deepEqual(plain(r), { amount: 500, injected: 200 });
+  assert.equal(E.walletBalance(st).surplus, 0);
+  assert.equal(E.unallocate(st, it.id, 9999), 500);
+  assert.equal(E.walletBalance(st).surplus, 500);
+  // adding an item with existing savings injects what the surplus cannot cover
+  const it2 = E.addItem(st, annual({ saved: 800, nextDue: '2027-06-01' }), TODAY);
+  assert.equal(it2._funded, 300);
+  assert.equal(E.walletBalance(st).surplus, 0);
+  // raising saved via edit does the same
+  const { funded } = E.updateItem(st, it2.id, { saved: 900 }, TODAY);
+  assert.equal(funded, 100);
+  assert.ok(!('_funded' in JSON.parse(JSON.stringify(it2))));
+});
+
+test('wallet: distributing surplus for this month or nearest due', () => {
+  const st = E.createState();
+  E.addTx(st, { type: 'deposit', amount: 1000 }, TODAY);
+  E.addItem(st, annual({ name: 'سنوي', nextDue: '2027-12-01' }), TODAY);                         // 200/mo
+  E.addItem(st, { name: 'رسوم', amount: 500, cycle: 12, nextDue: '2026-12-20' }, TODAY);          // 500 now
+  E.addItem(st, { name: 'ربعي', amount: 600, cycle: 3, nextDue: '2027-03-01', method: 'fixed' }, TODAY); // 200/mo
+  const m = E.planDistribution(st, TODAY, 'month');
+  assert.deepEqual(plain(m.allocations.map(a => [a.name, a.amount])), [['رسوم', 500], ['ربعي', 200], ['سنوي', 200]]);
+  assert.equal(m.left, 100);
+  const d = E.planDistribution(st, TODAY, 'due');
+  assert.deepEqual(plain(d.allocations.map(a => [a.name, a.amount, a.full])), [['رسوم', 500, true], ['ربعي', 500, false]]);
+  E.applyDistribution(st, m.allocations, TODAY);
+  assert.equal(E.walletBalance(st).surplus, 100);
+  assert.equal(st.items[1].saved, 500);
+});
+
+test('wallet: next-month coverage and commitments the surplus can close', () => {
+  const st = E.createState();
+  E.addTx(st, { type: 'deposit', amount: 1600 }, TODAY);
+  E.addItem(st, { name: 'إيجار', amount: 1000, cycle: 1, nextDue: '2026-12-27', saved: 1000 }, TODAY);
+  E.addItem(st, { name: 'رخصة', amount: 300, cycle: 12, nextDue: '2027-05-01', saved: 100 }, TODAY);
+  E.addItem(st, { name: 'بث', amount: 40, cycle: 1, nextDue: '2026-12-15' }, TODAY);
+  const w = E.walletSummary(st, TODAY);
+  assert.equal(w.surplus, 500);
+  // January: rent 1,000 (fully uncovered: current savings go to December) + streaming 40
+  assert.equal(w.nextMonth.key, '2027-01');
+  assert.equal(w.nextMonth.uncovered, 1040);
+  assert.equal(Math.round(w.nextMonth.cover * 100), 48);
+  // annual licence (200 left) listed before the monthly streaming (40)
+  assert.deepEqual(plain(w.closable.map(c => [c.name, c.remaining])), [['رخصة', 200], ['بث', 40]]);
+});
+
+test('wallet: old data without an account opens it with what is already saved', () => {
+  const st = E.normalizeState({ items: [annual({ saved: 700, nextDue: '2027-06-01' }), annual({ saved: 300, nextDue: '2027-06-01' })] }, TODAY);
+  assert.equal(st.wallet.transactions.length, 1);
+  assert.equal(st.wallet.transactions[0].amount, 1000);
+  assert.equal(E.walletBalance(st).surplus, 0);
+  // edit / delete ledger entries, withdrawals reduce the balance
+  const t = E.addTx(st, { type: 'withdraw', amount: 100 }, TODAY);
+  assert.equal(E.walletBalance(st).surplus, -100);  // deficit
+  E.editTx(st, t.id, { amount: 50 });
+  assert.equal(E.walletBalance(st).balance, 950);
+  E.deleteTx(st, t.id);
+  assert.equal(E.walletBalance(st).balance, 1000);
+  assert.throws(() => E.addTx(st, { type: 'deposit', amount: 0 }, TODAY));
+});
+
+test('wallet: deleting a commitment keeps the balance (its payments become withdrawals)', () => {
+  const st = E.createState();
+  E.addTx(st, { type: 'deposit', amount: 1000 }, TODAY);
+  const it = E.addItem(st, annual({ amount: 400, saved: 400, nextDue: '2026-12-10' }), TODAY);
+  E.markPaid(st, it.id, {}, TODAY);
+  E.allocate(st, it.id, 100, TODAY);
+  assert.equal(E.walletBalance(st).balance, 600);
+  E.removeItem(st, it.id);
+  assert.deepEqual(plain([E.walletBalance(st).balance, E.walletBalance(st).surplus]), [600, 600]);
+});
+
+test('wallet: opening balances and pre-existing savings do not count as this month’s injection', () => {
+  const st = E.normalizeState({ items: [annual({ saved: 700, nextDue: '2027-06-01' })] }, TODAY);
+  E.addItem(st, annual({ saved: 300, nextDue: '2027-06-01' }), TODAY);
+  assert.equal(E.walletSummary(st, TODAY).injectedThisMonth, 0);
+  E.allocate(st, st.items[0].id, 50, TODAY);               // a direct top-up is a real injection
+  E.addTx(st, { type: 'deposit', amount: 400 }, TODAY);
+  assert.equal(E.walletSummary(st, TODAY).injectedThisMonth, 450);
+  // flag survives export/import
+  assert.equal(E.normalizeState(plain(st), TODAY).wallet.transactions[0].opening, true);
+});
