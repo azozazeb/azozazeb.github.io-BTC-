@@ -273,3 +273,78 @@ test('normalizeState: rejects garbage, fills defaults, cleans transactions & pla
   assert.deepEqual({ ...s.plans['2026-11-21'] }, { mode: 'spread', days: 365 });
   assert.equal(Object.keys(s.plans).length, 1);
 });
+
+/* ---------------- automatic vs confirmed injections ---------------- */
+test('auto injections on (default): balances unchanged, nothing pending', () => {
+  const st = mk({ opening: { daily: 0, weekly: 0 } });
+  const r = run(st, '2026-11-26');
+  assert.deepEqual(r.balances, { daily: 10000, weekly: 25000 });
+  assert.equal(r.pending.days.length + r.pending.weeks.length, 0);
+  assert.equal(r.byKey['2026-11-23'].inject, 'auto');
+});
+
+test('manual daily injection: days wait for confirmation, from the switch-off date onward', () => {
+  const st = mk({ opening: { daily: 0, weekly: 0 } });
+  st.settings.autoInject = { daily: false, weekly: true, dailySince: '2026-11-23', weeklySince: '' };
+  let r = run(st, '2026-11-24');
+  // 20,21,22 auto (150 to daily); 23 and 24 pending
+  assert.deepEqual(r.pending.days, ['2026-11-23', '2026-11-24']);
+  assert.equal(r.pending.dailyTotal, 10000);
+  assert.equal(r.balances.daily, 10000);           // 150 injected, 50 overflowed up to weekly
+  assert.equal(r.balances.weekly, 35000 - 15000 + 5000);
+  assert.equal(r.byKey['2026-11-25'].inject, 'future');
+  // confirming a day moves its available amount (same as auto)
+  st.confirmed.daily['2026-11-23'] = true;
+  r = run(st, '2026-11-24');
+  assert.equal(r.byKey['2026-11-23'].inject, 'confirmed');
+  assert.deepEqual(r.pending.days, ['2026-11-24']);
+  st.confirmed.daily['2026-11-24'] = true;
+  const auto = mk({ opening: { daily: 0, weekly: 0 } });
+  assert.deepEqual(run(st, '2026-11-24').balances, run(auto, '2026-11-24').balances);
+});
+
+test('manual daily injection amount follows the effective available (after deductions)', () => {
+  const st = mk();
+  st.settings.autoInject = { daily: false, weekly: true, dailySince: START, weeklySince: '' };
+  exp(st, MON, 65); // deficit 15 → next day available 35
+  const r = run(st, day(MON, 1));
+  assert.ok(r.pending.days.includes(day(MON, 1)));
+  const tue = r.byKey[day(MON, 1)];
+  assert.equal(tue.available, 3500);
+  assert.equal(tue.inject, 'pending');
+});
+
+test('manual weekly injection: Friday waits for confirmation; spending still recorded', () => {
+  const st = mk({ opening: { daily: 0, weekly: 0 } });
+  st.settings.autoInject = { daily: true, weekly: false, dailySince: '', weeklySince: START };
+  let r = run(st, '2026-11-21');
+  assert.deepEqual(r.pending.weeks, [START]);
+  assert.equal(r.pending.weeklyTotal, 35000);
+  assert.equal(r.balances.weekly, -10000);  // daily still fed from weekly → weekly goes negative until confirmed
+  st.confirmed.weekly[START] = true;
+  r = run(st, '2026-11-21');
+  assert.equal(r.pending.weeks.length, 0);
+  assert.equal(r.balances.weekly, 25000);
+  assert.equal(r.weeks[0].inject, 'confirmed');
+});
+
+test('re-enabling auto injects everything that was pending', () => {
+  const st = mk();
+  st.settings.autoInject = { daily: false, weekly: false, dailySince: START, weeklySince: START };
+  const off = run(st, '2026-11-24');
+  assert.equal(off.pending.days.length, 5);
+  assert.equal(off.pending.weeks.length, 1);
+  st.settings.autoInject.daily = true; st.settings.autoInject.weekly = true;
+  const on = run(st, '2026-11-24');
+  assert.equal(on.pending.days.length + on.pending.weeks.length, 0);
+  assert.deepEqual(on.balances, run(mk(), '2026-11-24').balances);
+});
+
+test('normalizeState keeps valid confirmations and drops junk', () => {
+  const s = E.normalizeState({ settings: { autoInject: { daily: false, dailySince: 'x' } }, transactions: [],
+    confirmed: { daily: { '2026-11-21': true, nope: true }, weekly: 'bad' } }, START);
+  assert.deepEqual(s.confirmed, { daily: { '2026-11-21': true }, weekly: {} });
+  assert.equal(s.settings.autoInject.daily, false);
+  assert.equal(s.settings.autoInject.weekly, true);
+  assert.equal(s.settings.autoInject.dailySince, '');
+});
