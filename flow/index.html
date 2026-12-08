@@ -126,6 +126,12 @@ main{max-width:760px;margin-inline:auto;padding:12px 16px calc(110px + env(safe-
 .n svg.i{width:15px;height:15px;margin-top:3px}
 .n.def{color:var(--bad)} .n.alert{color:var(--warn);font-weight:600} .n.ok{color:var(--good)}
 .n.ded{color:var(--text)} .n.ded svg{color:var(--bad)}
+.inj{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:12px;border:1px dashed var(--accent);background:var(--accent-soft);font-size:.82rem}
+.inj b{font-weight:600}
+.inj .btn{min-height:36px;padding:0 12px;font-size:.85rem}
+.inj-done{font-size:.76rem;color:var(--muted)}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--accent);background:var(--accent-soft);font-size:.88rem}
+.banner .btn{min-height:38px;padding:0 14px;font-size:.88rem}
 .link{border:0;background:none;color:var(--accent);font-weight:600;padding:0 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:inherit;min-height:24px}
 .flash{animation:flash .9s ease}
 @keyframes flash{0%{box-shadow:0 0 0 0 var(--flash),inset 0 0 0 999px var(--flash)}100%{box-shadow:0 0 0 0 transparent,inset 0 0 0 999px transparent}}
@@ -263,6 +269,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
 <main>
   <section class="view" id="view-daily" aria-label="العرض اليومي">
+    <div class="banner" id="pendingBanner" hidden></div>
     <button class="more" id="moreDays">عرض أيام أقدم</button>
     <div class="list" id="dayList"></div>
   </section>
@@ -360,6 +367,8 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
         <label class="field"><span>الضخ اليومي</span><input data-path="dailyInjection" data-kind="num" inputmode="decimal" dir="ltr"></label>
         <label class="field"><span>الضخ الأسبوعي</span><input data-path="weeklyInjection" data-kind="num" inputmode="decimal" dir="ltr"></label>
       </div>
+      <label class="switch"><span><b>ضخ يومي تلقائي</b><br><small class="muted">عند الإيقاف لا يُضخ متاح اليوم في اليومي حتى تؤكده من بطاقة اليوم.</small></span><input type="checkbox" data-path="autoInject.daily" role="switch"></label>
+      <label class="switch"><span><b>ضخ أسبوعي تلقائي</b><br><small class="muted">عند الإيقاف لا يُضاف الضخ الأسبوعي للأسبوعي حتى تؤكده من بطاقة الأسبوع.</small></span><input type="checkbox" data-path="autoInject.weekly" role="switch"></label>
       <label class="field"><span>يوم الضخ الأسبوعي (وبداية الأسبوع)</span>
         <select data-path="weekStartDay" data-kind="int">
           <option value="6">السبت</option><option value="0">الأحد</option><option value="1">الاثنين</option><option value="2">الثلاثاء</option>
@@ -449,6 +458,8 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
       dailyInjection: 50,
       weeklyInjection: 350,
       weekStartDay: 5,                       // 5 = Friday (week: Friday → Thursday); weekly injection lands that day
+      // auto = injections happen by themselves; manual = each one waits for a confirmation (from *Since onward)
+      autoInject: { daily: true, weekly: true, dailySince: '', weeklySince: '' },
       deficit: { mode: 'next', days: 7 },    // default deficit distribution
       minDaily: { enabled: true, value: 20 },
       alertPct: 80,
@@ -459,7 +470,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
   }
 
   function createState(today) {
-    return { version: 1, settings: defaultSettings(today), transactions: [], plans: {} };
+    return { version: 1, settings: defaultSettings(today), transactions: [], plans: {}, confirmed: { daily: {}, weekly: {} } };
   }
 
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
@@ -506,7 +517,27 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     });
     var plans = {};
     if (isObj(raw.plans)) Object.keys(raw.plans).forEach(function (k) { var p = cleanPlan(raw.plans[k]); if (D.valid(k) && p) plans[k] = p; });
-    return { version: 1, settings: s, transactions: txs, plans: plans };
+    var confirmed = { daily: {}, weekly: {} };
+    if (isObj(raw.confirmed)) ['daily', 'weekly'].forEach(function (kind) {
+      var src = raw.confirmed[kind];
+      if (isObj(src)) Object.keys(src).forEach(function (k) { if (D.valid(k) && src[k]) confirmed[kind][k] = true; });
+    });
+    ['dailySince', 'weeklySince'].forEach(function (f) { if (s.autoInject[f] && !D.valid(s.autoInject[f])) s.autoInject[f] = ''; });
+    return { version: 1, settings: s, transactions: txs, plans: plans, confirmed: confirmed };
+  }
+
+  /**
+   * Injection state of one daily or weekly injection:
+   * 'auto' (happens by itself), 'confirmed', 'pending' (manual, due, not confirmed yet),
+   * 'future' (manual, not due yet) or 'none' (nothing to inject).
+   */
+  function injectState(state, kind, key, amount, today) {
+    var s = state.settings, a = s.autoInject;
+    if (amount <= 0 || key < s.startDate) return 'none';
+    var manual = a[kind] === false && key >= (a[kind + 'Since'] || s.startDate);
+    if (!manual) return 'auto';
+    if (state.confirmed && state.confirmed[kind] && state.confirmed[kind][key]) return 'confirmed';
+    return key > today ? 'future' : 'pending';
   }
 
   function range(d, n) { var out = []; for (var i = 1; i <= n; i++) out.push(D.add(d, i)); return out; }
@@ -624,14 +655,22 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
        surplus above the weekly cap leaves the system and is counted as "saved". */
     var bal = {}; ACCOUNTS.forEach(function (a) { bal[a] = toC(s.opening[a]); });
     var caps = { daily: toC(s.caps.daily), weekly: toC(s.caps.weekly) };
-    var saved = { total: 0, month: 0, week: 0 }, injectedIn = 0;
+    var saved = { total: 0, month: 0, week: 0 }, injectedIn = 0, weeklyAmt = toC(s.weeklyInjection);
+    var pending = { days: [], weeks: [], dailyTotal: 0, weeklyTotal: 0 };
+    // injection states for every day (also future ones, for display)
+    days.forEach(function (d) {
+      d.inject = injectState(state, 'daily', d.key, d.available, today);
+      d.weekInject = D.dow(d.key) === s.weekStartDay ? injectState(state, 'weekly', d.key, weeklyAmt, today) : null;
+    });
     var mk0 = today.slice(0, 7), wk0 = D.weekStart(today, s.weekStartDay);
     var move = function (from, to, c) { if (c) { bal[from] -= c; bal[to] += c; } return c; };
     days.forEach(function (d) {
       if (d.key > today) return;
       var f = d.flows = { weeklyIn: 0, injected: 0, advance: 0, upDaily: 0, saved: 0 };
-      if (D.dow(d.key) === s.weekStartDay) { f.weeklyIn = toC(s.weeklyInjection); bal.weekly += f.weeklyIn; injectedIn += f.weeklyIn; }
-      f.injected = move('weekly', 'daily', d.available);
+      if (d.weekInject === 'pending') { pending.weeks.push(d.key); pending.weeklyTotal += weeklyAmt; }
+      else if (d.weekInject === 'auto' || d.weekInject === 'confirmed') { f.weeklyIn = weeklyAmt; bal.weekly += f.weeklyIn; injectedIn += f.weeklyIn; }
+      if (d.inject === 'pending') { pending.days.push(d.key); pending.dailyTotal += d.available; }
+      else if (d.inject !== 'none') f.injected = move('weekly', 'daily', d.available);
       (txByDate[d.key] || []).forEach(function (t) {
         var c = toC(t.amount);
         if (t.type === 'expense') bal[t.account || 'daily'] -= c;
@@ -653,7 +692,8 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
       var ws = D.weekStart(d.key, s.weekStartDay), w = wByKey[ws];
       if (!w) {
         w = wByKey[ws] = { start: ws, end: D.add(ws, 6), available: 0, spent: 0, carriedOut: 0, carriedIn: 0, overDays: 0, days: [],
-          isCurrent: ws <= today && today <= D.add(ws, 6), isFuture: ws > today };
+          isCurrent: ws <= today && today <= D.add(ws, 6), isFuture: ws > today,
+          inject: injectState(state, 'weekly', ws, weeklyAmt, today), injectAmount: weeklyAmt };
         weeks.push(w);
       }
       w.days.push(d.key); w.available += d.available; w.spent += d.spent;
@@ -675,14 +715,14 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     });
     month.net = month.available - month.spent - month.weeklySpent;
 
-    return { days: days, byKey: byKey, weeks: weeks, balances: bal, caps: caps, month: month, saved: saved, injectedIn: injectedIn,
+    return { days: days, byKey: byKey, weeks: weeks, balances: bal, caps: caps, month: month, saved: saved, injectedIn: injectedIn, pending: pending,
       base: base, floor: floor, today: today, lastActive: max(lastTx, maxDed) };
   }
 
   root.FlowEngine = {
     D: D, ACCOUNTS: ACCOUNTS, ACCOUNT_NAMES: ACCOUNT_NAMES, toC: toC, uid: uid,
     defaultSettings: defaultSettings, createState: createState, normalizeState: normalizeState, cleanPlan: cleanPlan,
-    planTargets: planTargets, allocate: allocate, compute: compute, dayStatus: dayStatus
+    planTargets: planTargets, allocate: allocate, compute: compute, dayStatus: dayStatus, injectState: injectState
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -882,7 +922,36 @@ function dayHtml(d) {
       <div><dt>المصروف</dt><dd>${numSpan('d:' + k + ':sp', d.spent)}</dd></div>
       <div><dt>${diffLbl}</dt><dd class="${diffCls}">${numSpan('d:' + k + ':df', d.diff, 's')}</dd></div>
     </dl>
-    ${notes ? `<div class="d-notes">${notes}</div>` : ''}`;
+    ${notes ? `<div class="d-notes">${notes}</div>` : ''}${injectHtml(d)}`;
+}
+
+/** Confirm buttons for manual (non-automatic) injections that are due. */
+function injectHtml(d) {
+  let h = '';
+  if (d.weekInject === 'pending') h += `<div class="inj"><span>الضخ الأسبوعي <b>${money(E.toC(App.state.settings.weeklyInjection))}</b> لم يُضخ بعد</span><button class="btn primary" data-act="inject" data-kind="weekly" data-k="${d.key}">تأكيد الضخ الأسبوعي</button></div>`;
+  if (d.inject === 'pending') h += `<div class="inj"><span>ضخ اليوم <b>${money(d.available)}</b> لم يُضخ بعد</span><button class="btn primary" data-act="inject" data-kind="daily" data-k="${d.key}">تأكيد الضخ</button></div>`;
+  return h;
+}
+function setConfirmed(kind, k, on) {
+  const c = App.state.confirmed || (App.state.confirmed = { daily: {}, weekly: {} });
+  if (on) c[kind][k] = true; else delete c[kind][k];
+  save(); renderAll();
+}
+function confirmAllPending() {
+  const p = App.res.pending, c = App.state.confirmed;
+  p.days.forEach(k => { c.daily[k] = true; });
+  p.weeks.forEach(k => { c.weekly[k] = true; });
+  save(); renderAll();
+  toast('تم تأكيد كل الضخ المعلّق');
+}
+function renderPendingBanner() {
+  const p = App.res.pending, el = $('#pendingBanner'), n = p.days.length + p.weeks.length;
+  el.hidden = !n;
+  if (!n) return;
+  const parts = [];
+  if (p.days.length) parts.push(`${p.days.length === 1 ? 'يوم واحد' : daysWord(p.days.length)} (${fm(p.dailyTotal)} ر.س)`);
+  if (p.weeks.length) parts.push(`${p.weeks.length === 1 ? 'أسبوع واحد' : p.weeks.length + ' أسابيع'} (${fm(p.weeklyTotal)} ر.س)`);
+  el.innerHTML = `<span>بانتظار تأكيد الضخ: ${parts.join(' و')}</span>${n > 1 ? '<button class="btn primary" data-act="inject-all">تأكيد الكل</button>' : ''}`;
 }
 
 function dailyRange() {
@@ -910,6 +979,7 @@ function renderDaily() {
     return;
   }
   if ($('#dayList > .empty')) $('#dayList').innerHTML = '';
+  renderPendingBanner();
   patchList($('#dayList'), items);
   animateNums($('#dayList'));
 }
@@ -922,6 +992,8 @@ function weekHtml(w) {
   if (w.carriedOut > 0) notes += `<p class="n def">${ic.split}<span>رحّل عجز ${money(w.carriedOut)} إلى الأسابيع التالية</span></p>`;
   if (w.carriedIn > 0) notes += `<p class="n ded">${ic.down}<span>خُصم منه ${money(w.carriedIn)} بسبب تجاوزات أسابيع سابقة</span></p>`;
   if (w.overDays > 0) notes += `<p class="n"><span>أيام التجاوز: <span class="num">${w.overDays}</span></span></p>`;
+  const injBox = w.inject === 'pending' ? `<div class="inj"><span>الضخ الأسبوعي <b>${money(w.injectAmount)}</b> لم يُضخ بعد</span><button class="btn primary" data-act="inject" data-kind="weekly" data-k="${w.start}">تأكيد الضخ</button></div>`
+    : w.inject === 'confirmed' ? `<p class="n ok"><span>✓ تم تأكيد الضخ الأسبوعي ${money(w.injectAmount)}</span></p>` : '';
   if (!w.isFuture && w.status === 'warn') notes += `<p class="n alert">${ic.warn}<span>باقي ${money(w.net)} لهذا الأسبوع</span></p>`;
   const ws = w.start;
   return `
@@ -933,7 +1005,7 @@ function weekHtml(w) {
       <div><dt>المصروف</dt><dd>${numSpan('w:' + ws + ':sp', w.spent)}</dd></div>
       <div><dt>صافي الأسبوع</dt><dd class="${w.net < 0 ? 'bad' : (w.net > 0 && !w.isFuture) ? 'good' : ''}">${numSpan('w:' + ws + ':n', w.net, 's')}</dd></div>
     </dl>
-    ${notes ? `<div class="d-notes">${notes}</div>` : ''}`;
+    ${notes || injBox ? `<div class="d-notes">${notes}${injBox}</div>` : ''}`;
 }
 
 function renderWeekly() {
@@ -1095,12 +1167,22 @@ function renderDaySheet() {
       <div class="kv"><span>الضخ الأساسي</span><b>${money(d.base)}</b></div>
       ${deds || '<div class="kv"><span>الخصم</span><b>0</b></div>'}
       <div class="kv"><span>المتاح الفعلي</span><b>${money(d.available)}</b></div>
+      ${injectRow('ضخ اليوم', 'daily', k, d.inject, d.available)}
+      ${d.weekInject ? injectRow('الضخ الأسبوعي', 'weekly', k, d.weekInject, E.toC(App.state.settings.weeklyInjection)) : ''}
       <div class="kv"><span>المصروف من اليومي</span><b>${money(d.spent)}</b></div>
       <div class="kv"><span>${d.diff < 0 ? 'العجز' : 'الفائض'}</span><b class="${d.diff < 0 ? 'bad' : d.diff > 0 ? 'good' : ''}"><span class="num">${fmtNum(d.diff, 's')}</span> ر.س</b></div>
     </div>
     ${defBox}
     <div class="sheet-h" style="margin-top:4px"><h2 style="font-size:1rem">حركات اليوم</h2><button class="btn small primary" data-act="add" data-k="${k}">+ مصروف</button></div>
     <div class="tx-in-day">${txs.length ? txs.map(t => txRow(t, false)).join('') : '<div class="empty" style="padding:18px">لا حركات في هذا اليوم</div>'}</div>`;
+}
+
+function injectRow(label, kind, k, st, amount) {
+  if (st === 'auto' || st === 'none') return '';
+  const txt = st === 'confirmed' ? `<b class="good">✓ تم (${fm(amount)} ر.س)</b> <button class="link" data-act="uninject" data-kind="${kind}" data-k="${k}">تراجع</button>`
+    : st === 'pending' ? `<button class="btn small primary" data-act="inject" data-kind="${kind}" data-k="${k}">تأكيد ضخ ${fm(amount)} ر.س</button>`
+    : '<b class="muted">لم يحن بعد</b>';
+  return `<div class="kv" style="align-items:center"><span>${label}</span><span style="color:inherit">${txt}</span></div>`;
 }
 
 /* ---------------- deficit plan sheet ---------------- */
@@ -1214,11 +1296,18 @@ function onSettingChange(e) {
   } else v = el.value;
   if (path === 'startDate' && !D.valid(v)) { toast('تاريخ غير صالح'); el.value = App.state.settings.startDate; return; }
   setPath(App.state.settings, path, v);
+  if (path === 'autoInject.daily' || path === 'autoInject.weekly') {
+    const kind = path.split('.')[1];
+    // switching to manual affects today onward; past injections stay as they were
+    if (!v) App.state.settings.autoInject[kind + 'Since'] = App.today;
+  }
   save();
   if (path === 'theme') applyTheme();
   fillSettings();
   renderAll();
-  toast(path === 'theme' ? 'تم تغيير المظهر' : 'تم التحديث وإعادة حساب الأيام');
+  toast(path === 'theme' ? 'تم تغيير المظهر'
+    : path.startsWith('autoInject.') ? (v ? 'الضخ تلقائي الآن، وضُخّ كل ما كان معلّقًا' : 'من اليوم: الضخ ينتظر تأكيدك')
+    : 'تم التحديث وإعادة حساب الأيام');
 }
 function applyTheme() {
   const t = App.state.settings.theme;
@@ -1297,8 +1386,16 @@ function bind() {
   $('#planSheet').addEventListener('change', onPlanEvent);
 
   // list interactions (delegated)
+  const onInjectAct = act => {
+    if (act.dataset.act === 'inject') { setConfirmed(act.dataset.kind, act.dataset.k, true); toast(act.dataset.kind === 'weekly' ? 'تم الضخ الأسبوعي' : 'تم ضخ متاح اليوم'); return true; }
+    if (act.dataset.act === 'uninject') { setConfirmed(act.dataset.kind, act.dataset.k, false); toast('أُلغي تأكيد الضخ'); return true; }
+    if (act.dataset.act === 'inject-all') { confirmAllPending(); return true; }
+    return false;
+  };
+  $('#pendingBanner').addEventListener('click', e => { const act = e.target.closest('[data-act]'); if (act) onInjectAct(act); });
   const listClick = e => {
     const act = e.target.closest('[data-act]');
+    if (act && onInjectAct(act)) { e.stopPropagation(); return; }
     if (act && act.dataset.act === 'plan') { e.stopPropagation(); openPlan(act.dataset.k); return; }
     const card = e.target.closest('.day[data-key]');
     if (card) openDay(card.dataset.key);
@@ -1306,6 +1403,8 @@ function bind() {
   $('#dayList').addEventListener('click', listClick);
   $('#dayList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.day')) openDay(e.target.dataset.key); });
   $('#weekList').addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (act && onInjectAct(act)) return;
     const card = e.target.closest('.wk[data-key]'); if (!card) return;
     const ws = card.dataset.key;
     const need = D.diff(ws, App.today);
@@ -1317,6 +1416,7 @@ function bind() {
   $('#daySheet').addEventListener('click', e => {
     const b = e.target.closest('[data-act],[data-tx]'); if (!b) return;
     if (b.dataset.tx) openEntry({ id: b.dataset.tx });
+    else if (onInjectAct(b)) return;
     else if (b.dataset.act === 'plan') openPlan(b.dataset.k);
     else if (b.dataset.act === 'add') openEntry({ type: 'expense', date: b.dataset.k });
   });
