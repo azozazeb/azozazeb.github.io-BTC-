@@ -121,7 +121,7 @@ test('week mode, manual dates, none, and per-deficit override', () => {
 });
 
 /* ------------------------------------------------------------------ surplus → covers deficit, then reserve */
-test('surplus of a finished day cancels the coming deductions (nearest first)', () => {
+test('surplus of a finished day reduces the deficit from its last deducted day backwards', () => {
   const st = mk({ deficit: { mode: 'spread', days: 3 } });
   exp(st, MON, 80);            // deficit 30 → 10 on each of the next 3 days (available 40)
   exp(st, day(MON, 1), 20);    // spent 20 of 40 → surplus 20
@@ -131,7 +131,7 @@ test('surplus of a finished day cancels the coming deductions (nearest first)', 
   r = run(st, day(MON, 2));     // MON+1 finished
   const d1 = r.byKey[day(MON, 1)];
   assert.equal(d1.surplus, 2000);
-  assert.deepEqual(d1.covers.map(c => [c.key, c.c]), [[day(MON, 2), 1000], [day(MON, 3), 1000]]);
+  assert.deepEqual(d1.covers.map(c => [c.key, c.c]), [[day(MON, 3), 1000], [day(MON, 2), 1000]]);
   assert.equal(d1.toReserve, 0);
   assert.equal(avail(r, day(MON, 2)), 50);
   assert.equal(avail(r, day(MON, 3)), 50);
@@ -146,9 +146,12 @@ test('surplus partly covers, the rest of the deficit is still deducted', () => {
   exp(st, day(MON, 1), 5);                    // available 20, spent 5 → surplus 15
   const r = run(st, day(MON, 2));
   assert.equal(r.byKey[day(MON, 1)].surplus, 1500);
-  assert.equal(avail(r, day(MON, 2)), 35);    // 30 deduction, 15 cancelled
-  assert.equal(avail(r, day(MON, 3)), 20);
-  assert.equal(r.outstanding, 4000);          // 30 (MON+3) + 10 (MON+4) still waiting, MON+2 is today
+  // last deducted day first: MON+4's 10 is cancelled, then 5 of MON+3's 30
+  assert.equal(avail(r, day(MON, 4)), 50);
+  assert.equal(avail(r, day(MON, 3)), 25);
+  assert.equal(avail(r, day(MON, 2)), 20);    // nearest day keeps its deduction
+  assert.deepEqual(r.byKey[day(MON, 1)].covers.map(c => [c.key, c.c]), [[day(MON, 4), 1000], [day(MON, 3), 500]]);
+  assert.equal(r.outstanding, 2500);          // 25 (MON+3) still waiting, MON+2 is today
 });
 
 test('surplus with no deficit accumulates as the emergency reserve', () => {

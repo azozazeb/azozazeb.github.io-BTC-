@@ -542,7 +542,8 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
    *  2. overspend (deficit): first paid from the emergency balance (accumulated surplus),
    *     the rest is deducted from the coming days per the day's plan
    *  3. underspend (surplus) of a finished day (before today): first cancels deductions still
-   *     waiting on the coming days (nearest first) — i.e. it flows to them — and what is left
+   *     waiting on the coming days, starting from the LAST deducted day (it shrinks the total
+   *     deficit from its tail, so the deduction period ends sooner), and what is left
    *     is added to the emergency balance
    */
   function compute(state, today, opts) {
@@ -598,12 +599,12 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
         }
         events.push({ type: 'deficit', key: k, amount: day.deficit });
       } else if (available > spent && k < today) {
-        // finished day with surplus → flows to the coming days' deductions, the rest to the reserve
+        // finished day with surplus → reduces the outstanding deficit from its last deducted day backwards, the rest to the reserve
         var left = day.surplus = available - spent;
-        var pendingDays = Object.keys(ded).filter(function (x) { return x > k; }).sort();
+        var pendingDays = Object.keys(ded).filter(function (x) { return x > k; }).sort().reverse();
         for (var i = 0; i < pendingDays.length && left > 0; i++) {
           var list = ded[pendingDays[i]], got = 0;
-          for (var j = 0; j < list.length && left > 0; j++) {
+          for (var j = list.length - 1; j >= 0 && left > 0; j--) {
             var take = Math.min(left, eff(list[j]));
             if (take > 0) { list[j].covered += take; list[j].coveredBy.push({ src: k, c: take }); left -= take; got += take; }
           }
@@ -1015,7 +1016,7 @@ function renderEvents() {
       <div class="fd-c ${r.outstanding > 0 ? 'def' : 'zero'}"><span>العجز المتبقي</span><b>${money(r.outstanding)}</b><small>إجمالي العجز ${fm(T.deficit)} في ${daysWord(T.deficitCount)}</small></div>
       <div class="fd-c ${r.reserve > 0 ? 'res' : 'zero'}"><span>رصيد الطوارئ</span><b>${money(r.reserve)}</b><small>إجمالي الفائض ${fm(T.surplus)} في ${daysWord(T.surplusCount)}</small></div>
     </div>
-    <p class="hint">الفائض يغطي أولًا الخصومات القادمة، وما يزيد يذهب للطوارئ. وأي عجز جديد يُغطّى من الطوارئ أولًا، والباقي يُوزَّع على الأيام القادمة.</p>
+    <p class="hint">الفائض يقلل العجز الإجمالي بدءًا من آخر يوم مخصوم منه، فتنتهي فترة الخصم أبكر، وما يزيد يذهب للطوارئ. وأي عجز جديد يُغطّى من الطوارئ أولًا، والباقي يُوزَّع على الأيام القادمة.</p>
     <div class="tx-tools">${chip('all', 'الكل')}${chip('deficit', 'العجز')}${chip('surplus', 'الفائض')}</div>
     ${rows || '<div class="empty" style="padding:18px">لا توجد حالات بعد</div>'}`;
 }
