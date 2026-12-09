@@ -74,15 +74,22 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .net-sub{flex-basis:100%;font-size:.78rem;color:var(--muted);line-height:1.4}
 .icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
 .icon-btn:active{transform:scale(.96)}
-.accts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.acct{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 8px 7px;min-width:0}
-.a-top{display:flex;flex-direction:column;line-height:1.25;min-width:0}
-.a-top span{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.a-top b{font-size:1rem;font-weight:700;white-space:nowrap}
-.acct small{display:block;font-size:.66rem;color:var(--muted);line-height:1.3;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:stretch}
+.fd-c{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 10px 7px;min-width:0;display:flex;flex-direction:column;line-height:1.3;cursor:pointer;text-align:start;color:inherit;font:inherit}
+.fd-c>span{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-c b{font-size:1.05rem;font-weight:700;white-space:nowrap} .fd-c b small{font-size:.7rem;font-weight:500;color:var(--muted)}
+.fd-c>small{font-size:.66rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-c.def b{color:var(--bad)} .fd-c.res b{color:var(--good)} .fd-c.zero b{color:var(--muted)}
+.fd-all{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:0 10px;font-weight:600;font-size:.8rem;cursor:pointer;color:var(--accent);line-height:1.25;max-width:84px}
+.ev{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:start;border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:10px 12px;margin-bottom:8px;cursor:pointer;color:inherit;font:inherit}
+.ev-ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;font-weight:700}
+.ev-ic.deficit{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)} .ev-ic.surplus{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.ev-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ev-m b{font-size:.92rem} .ev-m small{font-size:.76rem;color:var(--muted);line-height:1.5}
+.ev-a{font-weight:700;white-space:nowrap}
+.ev-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .meter{height:6px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden;margin-top:4px}
 .meter>i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1),background-color .4s}
-.acct.over .meter>i{background:var(--warn)} .acct.over small{color:var(--warn)} .acct.neg .meter>i{background:var(--bad)} .acct.neg b{color:var(--bad)}
 .seg{display:flex;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:3px;gap:3px}
 .seg button{flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:600;cursor:pointer;font-size:.92rem}
 .seg button[aria-selected="true"],.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -125,13 +132,7 @@ main{max-width:760px;margin-inline:auto;padding:12px 16px calc(110px + env(safe-
 .n{margin:0;font-size:.8rem;line-height:1.5;display:flex;align-items:flex-start;gap:6px;color:var(--muted)}
 .n svg.i{width:15px;height:15px;margin-top:3px}
 .n.def{color:var(--bad)} .n.alert{color:var(--warn);font-weight:600} .n.ok{color:var(--good)}
-.n.ded{color:var(--text)} .n.ded svg{color:var(--bad)}
-.inj{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:12px;border:1px dashed var(--accent);background:var(--accent-soft);font-size:.82rem}
-.inj b{font-weight:600}
-.inj .btn{min-height:36px;padding:0 12px;font-size:.85rem}
-.inj-done{font-size:.76rem;color:var(--muted)}
-.banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--accent);background:var(--accent-soft);font-size:.88rem}
-.banner .btn{min-height:38px;padding:0 14px;font-size:.88rem}
+.n.ded{color:var(--text)} .n.ded svg{color:var(--bad)} .n.cov{color:var(--good)} .n.res{color:var(--text)} .n.res svg{color:var(--good)}
 .link{border:0;background:none;color:var(--accent);font-weight:600;padding:0 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:inherit;min-height:24px}
 .flash{animation:flash .9s ease}
 @keyframes flash{0%{box-shadow:0 0 0 0 var(--flash),inset 0 0 0 999px var(--flash)}100%{box-shadow:0 0 0 0 transparent,inset 0 0 0 999px transparent}}
@@ -238,10 +239,9 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
 @media (min-width:720px){
   .net-v{font-size:1.8rem}
-  .accts{gap:10px} .acct{padding:8px 12px}
-  .a-top span{font-size:.82rem} .a-top b{font-size:1.1rem}
+  .fd{gap:10px} .fd-c{padding:8px 12px} .fd-c b{font-size:1.15rem} .fd-all{max-width:none}
 }
-@media (max-width:360px){ .d-grid dd{font-size:.88rem} .a-top b{font-size:.88rem} .acct{padding:6px} }
+@media (max-width:360px){ .d-grid dd{font-size:.88rem} .fd-c b{font-size:.92rem} .fd-c{padding:6px 8px} }
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -258,34 +258,24 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
       <button class="icon-btn" id="btnTheme" aria-label="تبديل المظهر"><svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       <button class="icon-btn" id="btnSettings" aria-label="الإعدادات"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </section>
-    <section class="accts" id="accts" aria-label="أرصدة الحسابات"></section>
+    <section class="fd" id="fdPanel" aria-label="العجز والفائض"></section>
     <nav class="seg" role="tablist" aria-label="طريقة العرض">
       <button role="tab" data-view="daily" aria-selected="true">يومي</button>
       <button role="tab" data-view="weekly" aria-selected="false">أسبوعي</button>
-      <button role="tab" data-view="tx" aria-selected="false">الحركات</button>
+      <button role="tab" data-view="tx" aria-selected="false">المصروفات</button>
     </nav>
   </div>
 </header>
 
 <main>
   <section class="view" id="view-daily" aria-label="العرض اليومي">
-    <div class="banner" id="pendingBanner" hidden></div>
     <button class="more" id="moreDays">عرض أيام أقدم</button>
     <div class="list" id="dayList"></div>
   </section>
   <section class="view" id="view-weekly" aria-label="العرض الأسبوعي" hidden>
     <div class="list" id="weekList"></div>
   </section>
-  <section class="view" id="view-tx" aria-label="الحركات" hidden>
-    <div class="tx-tools">
-      <button class="chip" data-new="expense">+ مصروف</button>
-      <button class="chip" data-new="transfer">⇄ تحويل بين الحسابين</button>
-    </div>
-    <div class="tx-tools" id="txFilter">
-      <button class="chip on" data-f="all">الكل</button>
-      <button class="chip" data-f="expense">مصروف</button>
-      <button class="chip" data-f="transfer">تحويل</button>
-    </div>
+  <section class="view" id="view-tx" aria-label="المصروفات" hidden>
     <div id="txList"></div>
     <button class="more" id="moreTx" hidden>عرض المزيد</button>
   </section>
@@ -299,17 +289,9 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
   <form class="sheet-in" id="entryForm" novalidate>
     <div class="grab"></div>
     <div class="sheet-h"><h2 id="entryTitle">إضافة مصروف</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
-    <div class="seg" id="entryType">
-      <button type="button" data-type="expense" class="on">مصروف</button>
-      <button type="button" data-type="transfer">تحويل</button>
-    </div>
     <label class="amount"><span class="sr">المبلغ</span><input id="fAmount" inputmode="decimal" dir="ltr" placeholder="0" autocomplete="off" enterkeyhint="done"><span>ر.س</span></label>
     <div class="field"><label for="fNote">الوصف (اختياري)</label><input id="fNote" maxlength="80" autocomplete="off"></div>
-    <div class="row2">
-      <div class="field"><label for="fDate">التاريخ</label><input type="date" id="fDate" required></div>
-      <div class="field" id="fAccountWrap"><label for="fAccount" id="fAccountLbl">من حساب</label><select id="fAccount"></select></div>
-      <div class="field" id="fTransferWrap" hidden><label for="fFrom">الاتجاه</label><select id="fFrom"></select></div>
-    </div>
+    <div class="field"><label for="fDate">التاريخ</label><input type="date" id="fDate" required></div>
     <p class="error" id="fErr" role="alert"></p>
     <div class="actions">
       <button class="btn primary" type="submit">حفظ</button>
@@ -324,6 +306,9 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 <!-- plan sheet -->
 <dialog class="sheet" id="planSheet"><div class="sheet-in"><div class="grab"></div><div id="planBody"></div></div></dialog>
 
+<!-- deficit / surplus list -->
+<dialog class="sheet" id="eventsSheet"><div class="sheet-in"><div class="grab"></div><div id="eventsBody"></div></div></dialog>
+
 <!-- confirm -->
 <dialog class="sheet" id="askSheet">
   <form class="sheet-in" method="dialog">
@@ -336,12 +321,10 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 <dialog class="sheet" id="onboardSheet">
   <form class="sheet-in" id="onboardForm" novalidate>
     <div class="sheet-h"><h2>أهلًا بك في تدفّق</h2></div>
-    <p class="hint">حدّد يوم البدء ورصيد الحسابين اليومي والأسبوعي الآن. الأرصدة تُحسب في بداية يوم البدء قبل أي ضخ، وتقدر تعدّلها لاحقًا من الإعدادات.</p>
+    <p class="hint">كل يوم له مبلغ متاح (الضخ اليومي). سجّل مصروفك، والتطبيق يحسب الفائض والعجز ويوزّعه على الأيام القادمة.</p>
     <div class="field"><label for="obStart">تاريخ البدء</label><input type="date" id="obStart"></div>
-    <div class="grid2">
-      <div class="field"><label for="obDaily">اليومي</label><input id="obDaily" inputmode="decimal" dir="ltr"></div>
-      <div class="field"><label for="obWeekly">الأسبوعي</label><input id="obWeekly" inputmode="decimal" dir="ltr"></div>
-    </div>
+    <div class="field"><label for="obReserve">رصيد الطوارئ الحالي (اختياري)</label><input id="obReserve" inputmode="decimal" dir="ltr" placeholder="0"></div>
+    <p class="hint">مبلغ فائض متراكم عندك الآن، يُستخدم أولًا لتغطية أي عجز قادم.</p>
     <p class="error" id="obErr" role="alert"></p>
     <div class="actions"><button class="btn primary" type="submit">ابدأ</button></div>
   </form>
@@ -354,26 +337,15 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     <div class="sheet-h"><h2>الإعدادات</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
     <p class="hint">أي تغيير يُطبَّق فورًا ويُعاد حساب كل الأيام.</p>
 
-    <fieldset><legend>الحدود العليا</legend>
-      <div class="grid2">
-        <label class="field"><span>اليومي</span><input data-path="caps.daily" data-kind="num" inputmode="decimal" dir="ltr"></label>
-        <label class="field"><span>الأسبوعي</span><input data-path="caps.weekly" data-kind="num" inputmode="decimal" dir="ltr"></label>
-      </div>
-      <p class="hint">فائض اليومي فوق حده يرتفع للأسبوعي، وفائض الأسبوعي فوق حده يُسجَّل مدّخرًا.</p>
-    </fieldset>
-
-    <fieldset><legend>الضخ</legend>
+    <fieldset><legend>التدفق</legend>
       <div class="grid2">
         <label class="field"><span>الضخ اليومي</span><input data-path="dailyInjection" data-kind="num" inputmode="decimal" dir="ltr"></label>
-        <label class="field"><span>الضخ الأسبوعي</span><input data-path="weeklyInjection" data-kind="num" inputmode="decimal" dir="ltr"></label>
-      </div>
-      <label class="switch"><span><b>ضخ يومي تلقائي</b><br><small class="muted">عند الإيقاف لا يُضخ متاح اليوم في اليومي حتى تؤكده من بطاقة اليوم.</small></span><input type="checkbox" data-path="autoInject.daily" role="switch"></label>
-      <label class="switch"><span><b>ضخ أسبوعي تلقائي</b><br><small class="muted">عند الإيقاف لا يُضاف الضخ الأسبوعي للأسبوعي حتى تؤكده من بطاقة الأسبوع.</small></span><input type="checkbox" data-path="autoInject.weekly" role="switch"></label>
-      <label class="field"><span>يوم الضخ الأسبوعي (وبداية الأسبوع)</span>
+        <label class="field"><span>بداية الأسبوع</span>
         <select data-path="weekStartDay" data-kind="int">
           <option value="6">السبت</option><option value="0">الأحد</option><option value="1">الاثنين</option><option value="2">الثلاثاء</option>
           <option value="3">الأربعاء</option><option value="4">الخميس</option><option value="5">الجمعة</option>
         </select></label>
+      </div>
     </fieldset>
 
     <fieldset><legend>توزيع العجز</legend>
@@ -386,7 +358,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
           </select></label>
         <label class="field" id="defDaysWrap"><span>عدد الأيام</span><input data-path="deficit.days" data-kind="int" data-min="1" data-max="365" inputmode="numeric" dir="ltr"></label>
       </div>
-      <p class="hint">تُطبَّق على كل تجاوز لم تحدد له طريقة خاصة.</p>
+      <p class="hint">تُطبَّق على كل تجاوز لم تحدد له طريقة خاصة. رصيد الطوارئ يغطي العجز أولًا، والباقي يُوزَّع.</p>
       <label class="switch"><span><b>الحد الأدنى لليوم</b><br><small class="muted">لا ينزل متاح أي يوم عن هذا الحد بسبب الخصم، والباقي يمتد لأيام إضافية.</small></span><input type="checkbox" data-path="minDaily.enabled" role="switch"></label>
       <label class="field"><span>قيمة الحد الأدنى</span><input data-path="minDaily.value" data-kind="num" inputmode="decimal" dir="ltr"></label>
     </fieldset>
@@ -397,10 +369,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
     <fieldset><legend>نقطة البداية</legend>
       <label class="field"><span>تاريخ البدء</span><input type="date" data-path="startDate"></label>
-      <div class="grid2">
-        <label class="field"><span>رصيد اليومي</span><input data-path="opening.daily" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
-        <label class="field"><span>رصيد الأسبوعي</span><input data-path="opening.weekly" data-kind="num" data-signed="1" inputmode="decimal" dir="ltr"></label>
-      </div>
+      <label class="field"><span>رصيد الطوارئ في تاريخ البدء</span><input data-path="openingReserve" data-kind="num" inputmode="decimal" dir="ltr"></label>
     </fieldset>
 
     <fieldset><legend>المظهر</legend>
@@ -426,8 +395,6 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 (function (root) {
   'use strict';
   var DAY_MS = 86400000;
-  var ACCOUNTS = ['daily', 'weekly'];
-  var ACCOUNT_NAMES = { daily: 'اليومي', weekly: 'الأسبوعي' };
   var PLAN_MODES = ['next', 'spread', 'week', 'manual', 'none'];
 
   /* ---- date helpers: keys are 'YYYY-MM-DD', arithmetic in UTC to avoid DST issues ---- */
@@ -439,8 +406,6 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     diff: function (a, b) { return Math.round((D.parse(b) - D.parse(a)) / DAY_MS); },
     weekStart: function (k, s) { return D.add(k, -((D.dow(k) - s + 7) % 7)); },
     weekEnd: function (k, s) { return D.add(D.weekStart(k, s), 6); },
-    dom: function (k) { return +k.slice(8, 10); },
-    daysInMonth: function (k) { return new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).getUTCDate(); },
     valid: function (k) { return typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !isNaN(D.parse(k)) && D.key(D.parse(k)) === k; },
     todayLocal: function () {
       var n = new Date();
@@ -454,23 +419,19 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
   function defaultSettings(today) {
     return {
-      caps: { daily: 100, weekly: 350 },
-      dailyInjection: 50,
-      weeklyInjection: 350,
-      weekStartDay: 5,                       // 5 = Friday (week: Friday → Thursday); weekly injection lands that day
-      // auto = injections happen by themselves; manual = each one waits for a confirmation (from *Since onward)
-      autoInject: { daily: true, weekly: true, dailySince: '', weeklySince: '' },
+      dailyInjection: 50,                    // the daily allowance (الضخ اليومي)
+      weekStartDay: 5,                       // 5 = Friday (week: Friday → Thursday)
       deficit: { mode: 'next', days: 7 },    // default deficit distribution
       minDaily: { enabled: true, value: 20 },
       alertPct: 80,
       startDate: today,
-      opening: { daily: 0, weekly: 350 },
+      openingReserve: 0,                     // emergency balance (accumulated surplus) on the start date
       theme: 'auto'
     };
   }
 
   function createState(today) {
-    return { version: 1, settings: defaultSettings(today), transactions: [], plans: {}, confirmed: { daily: {}, weekly: {} } };
+    return { version: 2, settings: defaultSettings(today), transactions: [], plans: {} };
   }
 
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
@@ -492,7 +453,10 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     return out;
   }
 
-  /** Validate & fill defaults on a state loaded from storage or an imported file. Throws on garbage. */
+  /**
+   * Validate & fill defaults on a state loaded from storage or an imported file. Throws on garbage.
+   * Data from older versions (wallets, transfers, income) is reduced to plain expenses.
+   */
   function normalizeState(raw, today) {
     if (!isObj(raw)) throw new Error('invalid');
     if (!isObj(raw.settings) && !Array.isArray(raw.transactions)) throw new Error('invalid');
@@ -502,42 +466,16 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     if (['next', 'spread', 'week'].indexOf(s.deficit.mode) < 0) s.deficit.mode = 'next';
     s.weekStartDay = Math.max(0, Math.min(6, Math.round(s.weekStartDay)));
     s.alertPct = Math.max(1, Math.min(100, Math.round(s.alertPct)));
-    var has = function (a) { return ACCOUNTS.indexOf(a) >= 0; };
-    // only daily/weekly expenses and transfers between the two accounts are kept
+    s.openingReserve = Math.max(0, Math.round((+s.openingReserve || 0) * 100) / 100);
     var txs = (Array.isArray(raw.transactions) ? raw.transactions : []).filter(function (t) {
-      if (!isObj(t) || !D.valid(t.date) || !(Number(t.amount) > 0)) return false;
-      if (t.type === 'expense') return t.account == null || has(t.account);
-      if (t.type === 'transfer') return has(t.from) && has(t.to) && t.from !== t.to;
-      return false;
+      return isObj(t) && t.type === 'expense' && D.valid(t.date) && Number(t.amount) > 0;
     }).map(function (t) {
-      var o = { id: String(t.id || uid()), type: t.type, amount: Math.round(Number(t.amount) * 100) / 100, date: t.date, note: String(t.note || '').slice(0, 120), created: +t.created || 0 };
-      if (t.type === 'transfer') { o.from = t.from; o.to = t.to; }
-      else o.account = t.account || 'daily';
-      return o;
+      return { id: String(t.id || uid()), type: 'expense', amount: Math.round(Number(t.amount) * 100) / 100, date: t.date,
+        note: String(t.note || '').slice(0, 120), created: +t.created || 0 };
     });
     var plans = {};
     if (isObj(raw.plans)) Object.keys(raw.plans).forEach(function (k) { var p = cleanPlan(raw.plans[k]); if (D.valid(k) && p) plans[k] = p; });
-    var confirmed = { daily: {}, weekly: {} };
-    if (isObj(raw.confirmed)) ['daily', 'weekly'].forEach(function (kind) {
-      var src = raw.confirmed[kind];
-      if (isObj(src)) Object.keys(src).forEach(function (k) { if (D.valid(k) && src[k]) confirmed[kind][k] = true; });
-    });
-    ['dailySince', 'weeklySince'].forEach(function (f) { if (s.autoInject[f] && !D.valid(s.autoInject[f])) s.autoInject[f] = ''; });
-    return { version: 1, settings: s, transactions: txs, plans: plans, confirmed: confirmed };
-  }
-
-  /**
-   * Injection state of one daily or weekly injection:
-   * 'auto' (happens by itself), 'confirmed', 'pending' (manual, due, not confirmed yet),
-   * 'future' (manual, not due yet) or 'none' (nothing to inject).
-   */
-  function injectState(state, kind, key, amount, today) {
-    var s = state.settings, a = s.autoInject;
-    if (amount <= 0 || key < s.startDate) return 'none';
-    var manual = a[kind] === false && key >= (a[kind + 'Since'] || s.startDate);
-    if (!manual) return 'auto';
-    if (state.confirmed && state.confirmed[kind] && state.confirmed[kind][key]) return 'confirmed';
-    return key > today ? 'future' : 'pending';
+    return { version: 2, settings: s, transactions: txs, plans: plans };
   }
 
   function range(d, n) { var out = []; for (var i = 1; i <= n; i++) out.push(D.add(d, i)); return out; }
@@ -597,8 +535,15 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
   }
 
   /**
-   * Main calculation. Pure: same state + today → same result.
-   * Returns cents everywhere.
+   * Main calculation. Pure: same state + today → same result. Amounts in cents.
+   *
+   * Per day, in order:
+   *  1. available = daily allowance − what is still deducted on that day
+   *  2. overspend (deficit): first paid from the emergency balance (accumulated surplus),
+   *     the rest is deducted from the coming days per the day's plan
+   *  3. underspend (surplus) of a finished day (before today): first cancels deductions still
+   *     waiting on the coming days (nearest first) — i.e. it flows to them — and what is left
+   *     is added to the emergency balance
    */
   function compute(state, today, opts) {
     opts = opts || {};
@@ -608,98 +553,105 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     var start = s.startDate;
     var horizon = opts.horizon == null ? 21 : opts.horizon;
 
-    /* index transactions */
-    var dailySpend = {}, txByDate = {}, lastTx = start;
+    var spendBy = {}, lastTx = start;
     state.transactions.forEach(function (t) {
-      if (!t.date || t.date < start) return;
-      (txByDate[t.date] = txByDate[t.date] || []).push(t);
-      if (t.type === 'expense' && (t.account || 'daily') === 'daily') dailySpend[t.date] = (dailySpend[t.date] || 0) + toC(t.amount);
+      if (t.type !== 'expense' || !t.date || t.date < start) return;
+      spendBy[t.date] = (spendBy[t.date] || 0) + toC(t.amount);
       lastTx = max(lastTx, t.date);
     });
 
-    /* ---- pass 1: allowance & deficit distribution ---- */
-    var ded = {};                                    // dayKey -> [{src, c}]
-    var dedTotal = function (k) { var a = ded[k], s2 = 0; if (a) for (var i = 0; i < a.length; i++) s2 += a[i].c; return s2; };
+    var ded = {};                                    // dayKey -> [{src, c, covered, coveredBy:[{src,c}]}]
+    var eff = function (x) { return x.c - x.covered; };
+    var dedTotal = function (k) { var a = ded[k], t = 0; if (a) for (var i = 0; i < a.length; i++) t += eff(a[i]); return t; };
     var capacity = function (k) { return Math.max(0, base - floor - dedTotal(k)); };
-    var addDed = function (src) { return function (k, c) { (ded[k] = ded[k] || []).push({ src: src, c: c }); }; };
+    var addDed = function (src) { return function (k, c) { (ded[k] = ded[k] || []).push({ src: src, c: c, covered: 0, coveredBy: [] }); }; };
 
+    var pool = Math.max(0, toC(s.openingReserve));
     var end = max(D.add(today, horizon), lastTx), maxDed = start;
-    var days = [], byKey = {};
+    var days = [], byKey = {}, events = [];
     for (var k = start, guard = 0; (k <= end || k <= maxDed) && guard < 40000; k = D.add(k, 1), guard++) {
-      var deductions = (ded[k] || []).slice(), deducted = dedTotal(k);
-      var available = base - deducted, spent = dailySpend[k] || 0;
+      var deductions = ded[k] || [];               // complete: only earlier days write to k
+      var deducted = dedTotal(k), available = base - deducted, spent = spendBy[k] || 0;
       var day = {
         key: k, base: base, deductions: deductions, deducted: deducted, available: available, spent: spent,
-        diff: available - spent, deficit: 0, surplus: 0, allocs: [], plan: null, planIsCustom: false,
+        diff: available - spent, deficit: 0, fromReserve: 0, distributed: 0, allocs: [], plan: null, planIsCustom: false,
         waived: 0, unrecovered: 0, extended: false, fallback: false,
+        surplus: 0, final: k < today, covers: [], toReserve: 0, reserveBefore: pool, reserveAfter: pool,
         isToday: k === today, isFuture: k > today, isPast: k < today
       };
       if (spent > available) {
         day.deficit = spent - available;
+        day.fromReserve = Math.min(pool, day.deficit);
+        pool -= day.fromReserve;
+        var rest = day.deficit - day.fromReserve;
         var custom = state.plans && state.plans[k];
         day.plan = custom || s.deficit; day.planIsCustom = !!custom;
-        var pt = planTargets(day.plan, k, s);
-        day.fallback = !!pt.fallback;
-        if (pt.targets.length) {
-          var r = allocate(day.deficit, pt.targets, capacity, addDed(k));
-          day.allocs = r.allocs; day.extended = r.extended; day.unrecovered = r.left;
-          r.allocs.forEach(function (a) { maxDed = max(maxDed, a.key); });
-        } else day.waived = day.deficit;
-      } else day.surplus = available - spent;
+        if (rest > 0) {
+          var pt = planTargets(day.plan, k, s);
+          day.fallback = !!pt.fallback;
+          if (pt.targets.length) {
+            var r = allocate(rest, pt.targets, capacity, addDed(k));
+            day.allocs = r.allocs; day.extended = r.extended; day.unrecovered = r.left;
+            day.distributed = rest - r.left;
+            r.allocs.forEach(function (a) { maxDed = max(maxDed, a.key); });
+          } else day.waived = rest;
+        }
+        events.push({ type: 'deficit', key: k, amount: day.deficit });
+      } else if (available > spent && k < today) {
+        // finished day with surplus → flows to the coming days' deductions, the rest to the reserve
+        var left = day.surplus = available - spent;
+        var pendingDays = Object.keys(ded).filter(function (x) { return x > k; }).sort();
+        for (var i = 0; i < pendingDays.length && left > 0; i++) {
+          var list = ded[pendingDays[i]], got = 0;
+          for (var j = 0; j < list.length && left > 0; j++) {
+            var take = Math.min(left, eff(list[j]));
+            if (take > 0) { list[j].covered += take; list[j].coveredBy.push({ src: k, c: take }); left -= take; got += take; }
+          }
+          if (got) day.covers.push({ key: pendingDays[i], c: got });
+        }
+        day.toReserve = left; pool += left;
+        events.push({ type: 'surplus', key: k, amount: day.surplus });
+      }
+      day.reserveAfter = pool;
       day.status = dayStatus(day, s.alertPct);
       days.push(day); byKey[k] = day;
     }
 
-    /* ---- pass 2: real account movements up to today ----
-       weekly injection arrives from outside on the week's first day; daily is fed from weekly;
-       surplus above the weekly cap leaves the system and is counted as "saved". */
-    var bal = {}; ACCOUNTS.forEach(function (a) { bal[a] = toC(s.opening[a]); });
-    var caps = { daily: toC(s.caps.daily), weekly: toC(s.caps.weekly) };
-    var saved = { total: 0, month: 0, week: 0 }, injectedIn = 0, weeklyAmt = toC(s.weeklyInjection);
-    var pending = { days: [], weeks: [], dailyTotal: 0, weeklyTotal: 0 };
-    // injection states for every day (also future ones, for display)
+    // deductions may have been partly cancelled after a day record was built → refresh effective numbers
     days.forEach(function (d) {
-      d.inject = injectState(state, 'daily', d.key, d.available, today);
-      d.weekInject = D.dow(d.key) === s.weekStartDay ? injectState(state, 'weekly', d.key, weeklyAmt, today) : null;
-    });
-    var mk0 = today.slice(0, 7), wk0 = D.weekStart(today, s.weekStartDay);
-    var move = function (from, to, c) { if (c) { bal[from] -= c; bal[to] += c; } return c; };
-    days.forEach(function (d) {
-      if (d.key > today) return;
-      var f = d.flows = { weeklyIn: 0, injected: 0, advance: 0, upDaily: 0, saved: 0 };
-      if (d.weekInject === 'pending') { pending.weeks.push(d.key); pending.weeklyTotal += weeklyAmt; }
-      else if (d.weekInject === 'auto' || d.weekInject === 'confirmed') { f.weeklyIn = weeklyAmt; bal.weekly += f.weeklyIn; injectedIn += f.weeklyIn; }
-      if (d.inject === 'pending') { pending.days.push(d.key); pending.dailyTotal += d.available; }
-      else if (d.inject !== 'none') f.injected = move('weekly', 'daily', d.available);
-      (txByDate[d.key] || []).forEach(function (t) {
-        var c = toC(t.amount);
-        if (t.type === 'expense') bal[t.account || 'daily'] -= c;
-        else if (t.type === 'transfer' && t.from !== t.to) move(t.from, t.to, c);
+      d.deducted = dedTotal(d.key); d.available = base - d.deducted; d.diff = d.available - d.spent;
+      d.status = dayStatus(d, s.alertPct);
+      d.allocs.forEach(function (a) {
+        var cov = 0;
+        (ded[a.key] || []).forEach(function (x) { if (x.src === d.key) cov += x.covered; });
+        a.covered = Math.min(cov, a.c);
       });
-      if (d.deficit > 0) f.advance = move('weekly', 'daily', d.deficit);   // overspend fronted now, repaid by future deductions
-      if (bal.daily > caps.daily) f.upDaily = move('daily', 'weekly', bal.daily - caps.daily);
-      if (bal.weekly > caps.weekly) {
-        f.saved = bal.weekly - caps.weekly; bal.weekly = caps.weekly;
-        saved.total += f.saved;
-        if (d.key.slice(0, 7) === mk0) saved.month += f.saved;
-        if (d.key >= wk0) saved.week += f.saved;
-      }
+      d.recovered = d.allocs.reduce(function (t, a) { return t + a.covered; }, 0);
     });
+
+    // reserve and outstanding deficit as of the end of today
+    var todayRec = byKey[today];
+    var reserve = todayRec ? todayRec.reserveAfter : (today < start ? Math.max(0, toC(s.openingReserve)) : pool);
+    var outstanding = 0;
+    Object.keys(ded).forEach(function (x) { if (x > today) outstanding += dedTotal(x); });
+    days.forEach(function (d) { if (d.key <= today) outstanding += d.unrecovered; });
 
     /* ---- weeks ---- */
     var weeks = [], wByKey = {};
     days.forEach(function (d) {
       var ws = D.weekStart(d.key, s.weekStartDay), w = wByKey[ws];
       if (!w) {
-        w = wByKey[ws] = { start: ws, end: D.add(ws, 6), available: 0, spent: 0, carriedOut: 0, carriedIn: 0, overDays: 0, days: [],
-          isCurrent: ws <= today && today <= D.add(ws, 6), isFuture: ws > today,
-          inject: injectState(state, 'weekly', ws, weeklyAmt, today), injectAmount: weeklyAmt };
+        w = wByKey[ws] = { start: ws, end: D.add(ws, 6), available: 0, spent: 0, carriedOut: 0, carriedIn: 0, overDays: 0,
+          surplus: 0, coveredDeficit: 0, toReserve: 0, fromReserve: 0, days: [],
+          isCurrent: ws <= today && today <= D.add(ws, 6), isFuture: ws > today };
         weeks.push(w);
       }
       w.days.push(d.key); w.available += d.available; w.spent += d.spent;
       if (d.deficit > 0) w.overDays++;
-      d.allocs.forEach(function (a) { if (a.key > w.end) w.carriedOut += a.c; });
-      d.deductions.forEach(function (x) { if (x.src < w.start) w.carriedIn += x.c; });
+      w.surplus += d.surplus; w.toReserve += d.toReserve; w.fromReserve += d.fromReserve;
+      w.coveredDeficit += d.surplus - d.toReserve;
+      d.allocs.forEach(function (a) { if (a.key > w.end) w.carriedOut += a.c - a.covered; });
+      d.deductions.forEach(function (x) { if (x.src < w.start) w.carriedIn += eff(x); });
     });
     weeks.forEach(function (w) {
       w.net = w.available - w.spent;
@@ -707,22 +659,27 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
       w.rating = w.status === 'over' ? 'bad' : w.status === 'warn' ? 'fair' : 'good';
     });
 
-    /* ---- current month (up to today): planned allowance vs spending ---- */
-    var month = { available: 0, spent: 0, weeklySpent: 0, net: 0, saved: saved.month };
+    /* ---- current month (up to today): allowance vs spending ---- */
+    var mk0 = today.slice(0, 7), month = { available: 0, spent: 0, net: 0 };
     days.forEach(function (d) { if (d.key.slice(0, 7) === mk0 && d.key <= today) { month.available += d.available; month.spent += d.spent; } });
-    state.transactions.forEach(function (t) {
-      if (t.type === 'expense' && t.account === 'weekly' && t.date.slice(0, 7) === mk0 && t.date <= today && t.date >= start) month.weeklySpent += toC(t.amount);
-    });
-    month.net = month.available - month.spent - month.weeklySpent;
+    month.net = month.available - month.spent;
 
-    return { days: days, byKey: byKey, weeks: weeks, balances: bal, caps: caps, month: month, saved: saved, injectedIn: injectedIn, pending: pending,
-      base: base, floor: floor, today: today, lastActive: max(lastTx, maxDed) };
+    /* ---- totals for the deficit / surplus list ---- */
+    var totals = { deficit: 0, surplus: 0, deficitCount: 0, surplusCount: 0 };
+    days.forEach(function (d) {
+      if (d.key > today) return;
+      if (d.deficit) { totals.deficit += d.deficit; totals.deficitCount++; }
+      if (d.surplus) { totals.surplus += d.surplus; totals.surplusCount++; }
+    });
+
+    return { days: days, byKey: byKey, weeks: weeks, month: month, events: events, reserve: reserve, outstanding: outstanding,
+      totals: totals, base: base, floor: floor, today: today, lastActive: max(lastTx, maxDed) };
   }
 
   root.FlowEngine = {
-    D: D, ACCOUNTS: ACCOUNTS, ACCOUNT_NAMES: ACCOUNT_NAMES, toC: toC, uid: uid,
+    D: D, toC: toC, uid: uid,
     defaultSettings: defaultSettings, createState: createState, normalizeState: normalizeState, cleanPlan: cleanPlan,
-    planTargets: planTargets, allocate: allocate, compute: compute, dayStatus: dayStatus, injectState: injectState
+    planTargets: planTargets, allocate: allocate, compute: compute, dayStatus: dayStatus
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -733,7 +690,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 <script>
 (function () {
 'use strict';
-const E = window.FlowEngine, D = E.D, ACC = E.ACCOUNT_NAMES;
+const E = window.FlowEngine, D = E.D;
 const KEY = 'tadaffuq.v1';
 const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -756,6 +713,8 @@ const daysWord = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <
 const ic = {
   down: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
   warn: '<svg class="i" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>',
+  up: '<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  shield: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
   split: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12h6l4-6h6M14 18h6M10 12l4 6"/></svg>'
 };
 
@@ -775,7 +734,7 @@ function parseAmount(str, { allowZero = false, signed = false } = {}) {
 
 /* ---------------- state ---------------- */
 const App = { state: null, res: null, view: 'daily', back: 14, today: D.todayLocal(), firstRun: false,
-  txLimit: 60, txFilter: 'all', prev: new Map(), dayKey: null, planDraft: null, entry: null, scrolled: false };
+  txLimit: 60, evFilter: 'all', prev: new Map(), dayKey: null, planDraft: null, entry: null, scrolled: false };
 
 function load() {
   let raw = null;
@@ -809,7 +768,7 @@ function animateNums(root) {
   });
   if (reduceMotion || !changed.length) return;
   const cards = [];
-  changed.forEach(ch => { const card = ch.el.closest('[data-key]') || ch.el.closest('.acct'); if (card && !cards.includes(card)) cards.push(card); ch.card = card; });
+  changed.forEach(ch => { const card = ch.el.closest('[data-key]') || ch.el.closest('.fd-c'); if (card && !cards.includes(card)) cards.push(card); ch.card = card; });
   cards.forEach((card, i) => setTimeout(() => { card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }, Math.min(i, 14) * 70));
   changed.forEach(({ el, p, v, card }) => {
     const delay = Math.min(Math.max(cards.indexOf(card), 0), 14) * 70, f = el.dataset.f, t0 = performance.now() + delay, dur = 520;
@@ -848,6 +807,7 @@ function renderAll() {
   renderSummary(); renderDaily(); renderWeekly(); renderTx();
   if ($('#daySheet').open) renderDaySheet();
   if ($('#planSheet').open) renderPlanSheet();
+  if ($('#eventsSheet').open) renderEvents();
 }
 
 function renderSummary() {
@@ -857,16 +817,12 @@ function renderSummary() {
   net.className = 'net-v ' + (m.net > 0 ? 'good' : m.net < 0 ? 'bad' : '');
   net.innerHTML = (m.net > 0 ? '<span class="arrow" aria-label="فائض">▲</span>' : m.net < 0 ? '<span class="arrow" aria-label="عجز">▼</span>' : '')
     + numSpan('net', m.net, 's') + ' <small>ر.س</small>';
-  $('#netSub').innerHTML = `${m.net > 0 ? 'فائض' : m.net < 0 ? 'عجز' : 'متعادل'} · المتاح ${numSpan('mav', m.available)} · المصروف ${numSpan('msp', m.spent + m.weeklySpent)}`
-    + (m.saved > 0 ? ` · مدّخر ${numSpan('msv', m.saved)}` : '');
-  $('#accts').innerHTML = E.ACCOUNTS.map(a => {
-    const b = r.balances[a], cap = r.caps[a];
-    const pct = cap > 0 ? Math.max(0, Math.min(100, b / cap * 100)) : (b > 0 ? 100 : 0);
-    const cls = b < 0 ? 'neg' : (cap > 0 && b > cap) ? 'over' : '';
-    const note = b < 0 ? 'رصيد سالب' : cap > 0 ? (b > cap ? 'فوق الحد' : `الحد ${fm(cap)}`) : 'بدون حد';
-    return `<div class="acct ${cls}" data-acct="${a}" title="${ACC[a]}: ${fm(b)} ر.س${cap > 0 ? ' — الحد ' + fm(cap) : ''}"><div class="a-top"><span>${ACC[a]}</span><b>${numSpan('a:' + a, b)}</b></div>
-      <div class="meter" role="progressbar" aria-label="${ACC[a]}" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><small>${note}</small></div>`;
-  }).join('');
+  $('#netSub').innerHTML = `${m.net > 0 ? 'فائض' : m.net < 0 ? 'عجز' : 'متعادل'} · المتاح ${numSpan('mav', m.available)} · المصروف ${numSpan('msp', m.spent)}`;
+  const out = r.outstanding, res = r.reserve;
+  $('#fdPanel').innerHTML = `
+    <button class="fd-c ${out > 0 ? 'def' : 'zero'}" data-ev="deficit"><span>العجز المتبقي</span><b>${numSpan('fd:out', out)} <small>ر.س</small></b><small>${out > 0 ? 'يُخصم من الأيام القادمة' : 'لا عجز متراكم'}</small></button>
+    <button class="fd-c ${res > 0 ? 'res' : 'zero'}" data-ev="surplus"><span>رصيد الطوارئ</span><b>${numSpan('fd:res', res)} <small>ر.س</small></b><small>${res > 0 ? 'يغطي أي عجز قادم' : 'الفائض المتراكم'}</small></button>
+    <button class="fd-all" data-ev="all">عرض كل الحالات</button>`;
   animateNums($('#hdr'));
 }
 
@@ -886,7 +842,7 @@ function planLabel(p) {
   return '';
 }
 function planText(d) {
-  if (d.waived) return 'بدون خصم — يتحمله الحساب الأسبوعي';
+  if (d.waived) return 'بدون خصم — لا تتأثر الأيام القادمة';
   let t = 'يُخصم ' + planLabel(d.plan) + (d.planIsCustom ? '' : ' (الافتراضي)');
   if (d.fallback) t += ' — لا أيام متبقية فنُقل لليوم التالي';
   if (d.extended) t += ' · امتد لأيام إضافية بسبب الحد الأدنى';
@@ -895,19 +851,46 @@ function planText(d) {
 }
 function groupDeductions(d) {
   const m = new Map();
-  d.deductions.forEach(x => m.set(x.src, (m.get(x.src) || 0) + x.c));
+  d.deductions.forEach(x => {
+    const g = m.get(x.src) || { c: 0, covered: 0, by: [] };
+    g.c += x.c; g.covered += x.covered; x.coveredBy.forEach(b => g.by.push(b.src));
+    m.set(x.src, g);
+  });
   return [...m.entries()];
 }
+
+/** One line explaining how a deficit day was handled. */
+function deficitText(d) {
+  const parts = [];
+  if (d.fromReserve > 0) parts.push(`غطّت الطوارئ ${money(d.fromReserve)}`);
+  if (d.distributed > 0) parts.push(`${d.fromReserve > 0 ? 'والباقي ' + money(d.distributed) + ' ' : ''}${esc(planText(d))}`);
+  else if (d.waived > 0) parts.push(`${money(d.waived)} بدون خصم`);
+  if (d.recovered > 0) parts.push(`غطّى الفائض منه ${money(d.recovered)}`);
+  if (d.unrecovered > 0) parts.push(`تعذّر توزيع ${money(d.unrecovered)}`);
+  return parts.join(' · ');
+}
+function surplusText(d) {
+  const parts = [];
+  const cov = d.covers.reduce((t, c) => t + c.c, 0);
+  if (cov > 0) parts.push(`غطّى ${money(cov)} من العجز`);
+  if (d.toReserve > 0) parts.push(`أضاف ${money(d.toReserve)} للطوارئ`);
+  return parts.join(' · ');
+}
+const uniq = a => [...new Set(a)];
 
 function dayHtml(d) {
   const st = dayState(d), k = d.key, alertPct = App.state.settings.alertPct;
   const pct = d.available > 0 ? Math.min(100, d.spent / d.available * 100) : (d.spent > 0 ? 100 : 0);
   const tag = d.isToday ? '<em class="tag today">اليوم</em>' : d.isFuture ? '<em class="tag">متوقع</em>' : '';
-  let notes = groupDeductions(d).map(([src, c]) =>
-    `<p class="n ded">${ic.down}<span>خصم ${money(c)} بسبب تجاوز يوم ${dayName(src)} <span class="num">${shortD(src)}</span></span></p>`).join('');
-  if (d.deficit > 0) notes += `<p class="n def">${ic.split}<span>تجاوز بـ ${money(d.deficit)} · ${esc(planText(d))} <button class="link" data-act="plan" data-k="${k}">تعديل التوزيع</button></span></p>`;
+  let notes = groupDeductions(d).map(([src, g]) => {
+    const eff = g.c - g.covered, why = `بسبب تجاوز يوم ${dayName(src)} <span class="num">${shortD(src)}</span>`;
+    if (eff <= 0) return `<p class="n cov">${ic.up}<span>خصم ${money(g.c)} ${why} — ألغاه فائض ${uniq(g.by).map(x => dayName(x)).join(' و')}</span></p>`;
+    return `<p class="n ded">${ic.down}<span>خصم ${money(eff)} ${why}${g.covered ? ` (غطّى الفائض ${money(g.covered)})` : ''}</span></p>`;
+  }).join('');
+  if (d.deficit > 0) notes += `<p class="n def">${ic.split}<span>تجاوز بـ ${money(d.deficit)} · ${deficitText(d)}${d.deficit > d.fromReserve ? ` <button class="link" data-act="plan" data-k="${k}">تعديل التوزيع</button>` : ''}</span></p>`;
+  else if (d.surplus > 0) notes += `<p class="n res">${ic.up}<span>فائض ${money(d.surplus)} · ${surplusText(d)}</span></p>`;
   else if (st === 'warn') notes += `<p class="n alert">${ic.warn}<span>باقي ${money(d.available - d.spent)} لهذا اليوم (${Math.round(d.spent / d.available * 100)}% من المتاح)</span></p>`;
-  else if (d.isToday && d.spent > 0) notes += `<p class="n ok"><span>باقي ${money(d.available - d.spent)} لهذا اليوم</span></p>`;
+  else if (d.isToday && d.spent > 0) notes += `<p class="n ok"><span>باقي ${money(d.available - d.spent)} لهذا اليوم · الفائض يُحتسب بعد نهاية اليوم</span></p>`;
   const diffLbl = d.diff < 0 ? 'عجز' : (d.isFuture && d.spent === 0) ? 'الفرق' : 'فائض';
   const diffCls = d.diff < 0 ? 'bad' : (d.diff > 0 && !(d.isFuture && d.spent === 0)) ? 'good' : '';
   return `
@@ -922,36 +905,7 @@ function dayHtml(d) {
       <div><dt>المصروف</dt><dd>${numSpan('d:' + k + ':sp', d.spent)}</dd></div>
       <div><dt>${diffLbl}</dt><dd class="${diffCls}">${numSpan('d:' + k + ':df', d.diff, 's')}</dd></div>
     </dl>
-    ${notes ? `<div class="d-notes">${notes}</div>` : ''}${injectHtml(d)}`;
-}
-
-/** Confirm buttons for manual (non-automatic) injections that are due. */
-function injectHtml(d) {
-  let h = '';
-  if (d.weekInject === 'pending') h += `<div class="inj"><span>الضخ الأسبوعي <b>${money(E.toC(App.state.settings.weeklyInjection))}</b> لم يُضخ بعد</span><button class="btn primary" data-act="inject" data-kind="weekly" data-k="${d.key}">تأكيد الضخ الأسبوعي</button></div>`;
-  if (d.inject === 'pending') h += `<div class="inj"><span>ضخ اليوم <b>${money(d.available)}</b> لم يُضخ بعد</span><button class="btn primary" data-act="inject" data-kind="daily" data-k="${d.key}">تأكيد الضخ</button></div>`;
-  return h;
-}
-function setConfirmed(kind, k, on) {
-  const c = App.state.confirmed || (App.state.confirmed = { daily: {}, weekly: {} });
-  if (on) c[kind][k] = true; else delete c[kind][k];
-  save(); renderAll();
-}
-function confirmAllPending() {
-  const p = App.res.pending, c = App.state.confirmed;
-  p.days.forEach(k => { c.daily[k] = true; });
-  p.weeks.forEach(k => { c.weekly[k] = true; });
-  save(); renderAll();
-  toast('تم تأكيد كل الضخ المعلّق');
-}
-function renderPendingBanner() {
-  const p = App.res.pending, el = $('#pendingBanner'), n = p.days.length + p.weeks.length;
-  el.hidden = !n;
-  if (!n) return;
-  const parts = [];
-  if (p.days.length) parts.push(`${p.days.length === 1 ? 'يوم واحد' : daysWord(p.days.length)} (${fm(p.dailyTotal)} ر.س)`);
-  if (p.weeks.length) parts.push(`${p.weeks.length === 1 ? 'أسبوع واحد' : p.weeks.length + ' أسابيع'} (${fm(p.weeklyTotal)} ر.س)`);
-  el.innerHTML = `<span>بانتظار تأكيد الضخ: ${parts.join(' و')}</span>${n > 1 ? '<button class="btn primary" data-act="inject-all">تأكيد الكل</button>' : ''}`;
+    ${notes ? `<div class="d-notes">${notes}</div>` : ''}`;
 }
 
 function dailyRange() {
@@ -979,7 +933,6 @@ function renderDaily() {
     return;
   }
   if ($('#dayList > .empty')) $('#dayList').innerHTML = '';
-  renderPendingBanner();
   patchList($('#dayList'), items);
   animateNums($('#dayList'));
 }
@@ -990,10 +943,15 @@ function weekHtml(w) {
   const pct = w.available > 0 ? Math.min(100, w.spent / w.available * 100) : (w.spent > 0 ? 100 : 0);
   let notes = '';
   if (w.carriedOut > 0) notes += `<p class="n def">${ic.split}<span>رحّل عجز ${money(w.carriedOut)} إلى الأسابيع التالية</span></p>`;
+  if (w.fromReserve > 0) notes += `<p class="n res">${ic.shield}<span>غطّت الطوارئ ${money(w.fromReserve)} من عجزه</span></p>`;
+  if (w.surplus > 0) {
+    const parts = [];
+    if (w.coveredDeficit > 0) parts.push(`غطّى ${money(w.coveredDeficit)} من العجز`);
+    if (w.toReserve > 0) parts.push(`أضاف ${money(w.toReserve)} للطوارئ`);
+    notes += `<p class="n res">${ic.up}<span>فائض ${money(w.surplus)}${parts.length ? ' · ' + parts.join(' · ') : ''}</span></p>`;
+  }
   if (w.carriedIn > 0) notes += `<p class="n ded">${ic.down}<span>خُصم منه ${money(w.carriedIn)} بسبب تجاوزات أسابيع سابقة</span></p>`;
   if (w.overDays > 0) notes += `<p class="n"><span>أيام التجاوز: <span class="num">${w.overDays}</span></span></p>`;
-  const injBox = w.inject === 'pending' ? `<div class="inj"><span>الضخ الأسبوعي <b>${money(w.injectAmount)}</b> لم يُضخ بعد</span><button class="btn primary" data-act="inject" data-kind="weekly" data-k="${w.start}">تأكيد الضخ</button></div>`
-    : w.inject === 'confirmed' ? `<p class="n ok"><span>✓ تم تأكيد الضخ الأسبوعي ${money(w.injectAmount)}</span></p>` : '';
   if (!w.isFuture && w.status === 'warn') notes += `<p class="n alert">${ic.warn}<span>باقي ${money(w.net)} لهذا الأسبوع</span></p>`;
   const ws = w.start;
   return `
@@ -1005,7 +963,7 @@ function weekHtml(w) {
       <div><dt>المصروف</dt><dd>${numSpan('w:' + ws + ':sp', w.spent)}</dd></div>
       <div><dt>صافي الأسبوع</dt><dd class="${w.net < 0 ? 'bad' : (w.net > 0 && !w.isFuture) ? 'good' : ''}">${numSpan('w:' + ws + ':n', w.net, 's')}</dd></div>
     </dl>
-    ${notes || injBox ? `<div class="d-notes">${notes}${injBox}</div>` : ''}`;
+    ${notes ? `<div class="d-notes">${notes}</div>` : ''}`;
 }
 
 function renderWeekly() {
@@ -1017,33 +975,49 @@ function renderWeekly() {
   animateNums($('#weekList'));
 }
 
-function txLabel(t) {
-  if (t.note) return esc(t.note);
-  return t.type === 'expense' ? 'مصروف' : 'تحويل';
-}
 function txRow(t, showDate) {
-  const sign = t.type === 'expense' ? '−' : '';
-  const cls = t.type === 'expense' ? 'bad' : '';
-  const sym = t.type === 'expense' ? '−' : '⇄';
-  const where = t.type === 'transfer' ? `${ACC[t.from]} ← ${ACC[t.to]}` : ACC[t.account];
-  return `<button class="tx" data-tx="${esc(t.id)}"><span class="tx-ic ${t.type}">${sym}</span>
-    <span class="tx-main"><b>${txLabel(t)}</b><small>${where}${showDate ? ' · ' + fmtDM(t.date) : ''}</small></span>
-    <span class="tx-amt ${cls}"><span class="num">${sign}${nf.format(t.amount)}</span></span></button>`;
+  return `<button class="tx" data-tx="${esc(t.id)}"><span class="tx-ic expense">−</span>
+    <span class="tx-main"><b>${t.note ? esc(t.note) : 'مصروف'}</b><small>${showDate ? fmtDM(t.date) : dayName(t.date)}</small></span>
+    <span class="tx-amt bad"><span class="num">−${nf.format(t.amount)}</span></span></button>`;
 }
 function sortedTx() {
   return App.state.transactions.slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created || 0) - (a.created || 0));
 }
 function renderTx() {
-  const all = sortedTx().filter(t => App.txFilter === 'all' || t.type === App.txFilter);
+  const all = sortedTx();
   const list = all.slice(0, App.txLimit);
   $('#moreTx').hidden = all.length <= App.txLimit;
-  if (!list.length) { $('#txList').innerHTML = '<div class="empty">لا توجد حركات بعد. اضغط زر + لإضافة أول مصروف.</div>'; return; }
+  if (!list.length) { $('#txList').innerHTML = '<div class="empty">لا توجد مصروفات بعد. اضغط زر + لإضافة أول مصروف.</div>'; return; }
   let html = '', cur = null;
   list.forEach(t => {
     if (t.date !== cur) { if (cur) html += '</div>'; cur = t.date; html += `<div class="tx-group"><h3>${dayName(t.date)} ${fmtDM(t.date)}</h3>`; }
     html += txRow(t, false);
   });
   $('#txList').innerHTML = html + '</div>';
+}
+
+/* ---------------- deficit / surplus list ---------------- */
+function openEvents(f = 'all') { App.evFilter = f; renderEvents(); $('#eventsSheet').showModal(); }
+function renderEvents() {
+  const r = App.res, T = r.totals, f = App.evFilter;
+  const evs = r.events.filter(e => e.key <= App.today && (f === 'all' || e.type === f)).slice().reverse();
+  const chip = (v, l) => `<button type="button" class="chip${f === v ? ' on' : ''}" data-evf="${v}">${l}</button>`;
+  const rows = evs.map(e => {
+    const d = r.byKey[e.key], def = e.type === 'deficit';
+    const how = def ? deficitText(d) : surplusText(d);
+    return `<button class="ev" data-day="${e.key}"><span class="ev-ic ${e.type}">${def ? '−' : '+'}</span>
+      <span class="ev-m"><b>${def ? 'عجز' : 'فائض'} · ${dayName(e.key)} ${fmtDM(e.key)}</b><small>${how}</small></span>
+      <span class="ev-a ${def ? 'bad' : 'good'}"><span class="num">${def ? '−' : '+'}${fm(e.amount)}</span></span></button>`;
+  }).join('');
+  $('#eventsBody').innerHTML = `
+    <div class="sheet-h"><h2>العجز والفائض</h2><button class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
+    <div class="ev-sum">
+      <div class="fd-c ${r.outstanding > 0 ? 'def' : 'zero'}"><span>العجز المتبقي</span><b>${money(r.outstanding)}</b><small>إجمالي العجز ${fm(T.deficit)} في ${daysWord(T.deficitCount)}</small></div>
+      <div class="fd-c ${r.reserve > 0 ? 'res' : 'zero'}"><span>رصيد الطوارئ</span><b>${money(r.reserve)}</b><small>إجمالي الفائض ${fm(T.surplus)} في ${daysWord(T.surplusCount)}</small></div>
+    </div>
+    <p class="hint">الفائض يغطي أولًا الخصومات القادمة، وما يزيد يذهب للطوارئ. وأي عجز جديد يُغطّى من الطوارئ أولًا، والباقي يُوزَّع على الأيام القادمة.</p>
+    <div class="tx-tools">${chip('all', 'الكل')}${chip('deficit', 'العجز')}${chip('surplus', 'الفائض')}</div>
+    ${rows || '<div class="empty" style="padding:18px">لا توجد حالات بعد</div>'}`;
 }
 
 /* ---------------- views ---------------- */
@@ -1083,44 +1057,29 @@ function ask(msg, okLabel = 'تأكيد', danger = false) {
   });
 }
 
-/* ---------------- entry sheet (expense / transfer) ---------------- */
-function accountOptions(sel) { return E.ACCOUNTS.map(a => `<option value="${a}"${a === sel ? ' selected' : ''}>${ACC[a]}</option>`).join(''); }
-function setEntryType(type) {
-  App.entry.type = type;
-  $$('#entryType button').forEach(b => b.classList.toggle('on', b.dataset.type === type));
-  $('#fAccountWrap').hidden = type === 'transfer';
-  $('#fTransferWrap').hidden = type !== 'transfer';
-  const t = App.entry.tx;
-  $('#fAccount').innerHTML = accountOptions(t && t.type === type ? t.account : 'daily');
-  $('#entryTitle').textContent = (t ? 'تعديل ' : 'إضافة ') + (type === 'expense' ? 'مصروف' : 'تحويل');
-  $('#fErr').textContent = '';
-}
-function openEntry({ type = 'expense', date = App.today, id = null } = {}) {
+/* ---------------- entry sheet (expense) ---------------- */
+function openEntry({ date = App.today, id = null } = {}) {
   const tx = id ? App.state.transactions.find(t => t.id === id) : null;
-  App.entry = { type: tx ? tx.type : type, tx };
+  App.entry = { tx };
   $('#fAmount').value = tx ? tx.amount : '';
   $('#fNote').value = tx ? tx.note : '';
   $('#fDate').value = tx ? tx.date : date;
   $('#fDate').min = App.state.settings.startDate;
-  const dir = tx && tx.type === 'transfer' ? tx.from : 'weekly';
-  $('#fFrom').innerHTML = `<option value="weekly"${dir === 'weekly' ? ' selected' : ''}>الأسبوعي ← اليومي</option><option value="daily"${dir === 'daily' ? ' selected' : ''}>اليومي ← الأسبوعي</option>`;
   $('#fDelete').hidden = !tx;
-  setEntryType(App.entry.type);
+  $('#entryTitle').textContent = tx ? 'تعديل مصروف' : 'إضافة مصروف';
+  $('#fErr').textContent = '';
   $('#entrySheet').showModal();
   setTimeout(() => $('#fAmount').focus(), 60);
 }
 function submitEntry(e) {
   e.preventDefault();
-  const type = App.entry.type, amount = parseAmount($('#fAmount').value), date = $('#fDate').value;
+  const type = 'expense', amount = parseAmount($('#fAmount').value), date = $('#fDate').value;
   const err = m => { $('#fErr').textContent = m; };
   if (isNaN(amount)) return err('أدخل مبلغًا صحيحًا أكبر من صفر');
   if (!D.valid(date)) return err('اختر تاريخًا صحيحًا');
   if (date < App.state.settings.startDate) return err('التاريخ قبل تاريخ بدء النظام (' + App.state.settings.startDate + ')');
   const t = { id: App.entry.tx ? App.entry.tx.id : E.uid(), type, amount, date, note: $('#fNote').value.trim().slice(0, 80),
     created: App.entry.tx ? App.entry.tx.created : Date.now() };
-  if (type === 'transfer') {
-    t.from = $('#fFrom').value; t.to = t.from === 'weekly' ? 'daily' : 'weekly';
-  } else t.account = $('#fAccount').value;
   const list = App.state.transactions, i = list.findIndex(x => x.id === t.id);
   if (i >= 0) list[i] = t; else list.push(t);
   save();
@@ -1129,18 +1088,20 @@ function submitEntry(e) {
   afterChangeFeedback(t);
 }
 function afterChangeFeedback(t) {
-  if (t.type !== 'expense' || t.account !== 'daily') { toast('تم الحفظ'); return; }
   const d = App.res.byKey[t.date];
   if (!d) { toast('تم الحفظ'); return; }
   if (d.deficit > 0) {
-    toast(`تجاوز بـ ${fm(d.deficit)} ر.س — ${esc(planText(d))}`, { label: 'تغيير', fn: () => openPlan(d.key) });
+    const rest = d.deficit - d.fromReserve;
+    const msg = rest <= 0 ? `تجاوز بـ ${fm(d.deficit)} ر.س — غطّته الطوارئ كاملًا`
+      : `تجاوز بـ ${fm(d.deficit)} ر.س${d.fromReserve ? ` — غطّت الطوارئ ${fm(d.fromReserve)}` : ''} — ${esc(planText(d))}`;
+    toast(msg, rest > 0 ? { label: 'تغيير', fn: () => openPlan(d.key) } : null);
     if (App.view === 'daily') scrollToKey(d.key);
   } else if (d.status === 'warn') toast(`باقي ${fm(d.available - d.spent)} ر.س لهذا اليوم`);
   else toast('تم الحفظ');
 }
 async function deleteEntry() {
   const tx = App.entry && App.entry.tx; if (!tx) return;
-  if (!await ask('حذف هذه الحركة؟ سيُعاد حساب الأيام.', 'حذف', true)) return;
+  if (!await ask('حذف هذا المصروف؟ سيُعاد حساب الأيام.', 'حذف', true)) return;
   App.state.transactions = App.state.transactions.filter(t => t.id !== tx.id);
   save(); $('#entrySheet').close(); renderAll(); toast('تم الحذف');
 }
@@ -1151,14 +1112,21 @@ function renderDaySheet() {
   const k = App.dayKey, d = App.res.byKey[k];
   if (!d) { $('#daySheet').close(); return; }
   const txs = sortedTx().filter(t => t.date === k);
-  const deds = groupDeductions(d).map(([src, c]) => `<div class="kv"><span>بسبب تجاوز ${dayName(src)} <span class="num">${shortD(src)}</span></span><b class="bad">${numSpan('ds:' + k + src, c, 'n')}</b></div>`).join('');
+  const deds = groupDeductions(d).map(([src, g]) => `<div class="kv"><span>خصم بسبب تجاوز ${dayName(src)} <span class="num">${shortD(src)}</span>${g.covered ? ` <small class="good">(ألغى الفائض ${fm(g.covered)})</small>` : ''}</span><b class="bad">${numSpan('ds:' + k + src, g.c - g.covered, 'n')}</b></div>`).join('');
   let defBox = '';
   if (d.deficit > 0) {
-    const chips = d.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c)}</b></span>`).join('');
+    const chips = d.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c - a.covered)}</b></span>`).join('');
     defBox = `<div class="box bad"><div class="kv"><span>عجز هذا اليوم</span><b>${money(d.deficit)}</b></div>
-      <p class="hint" style="margin:6px 0">${esc(planText(d))}</p>
+      ${d.fromReserve ? `<div class="kv"><span>غطّته الطوارئ</span><b class="good">${money(d.fromReserve)}</b></div>` : ''}
+      ${d.recovered ? `<div class="kv"><span>غطّاه فائض أيام لاحقة</span><b class="good">${money(d.recovered)}</b></div>` : ''}
+      ${d.deficit > d.fromReserve ? `<p class="hint" style="margin:6px 0">${esc(planText(d))}</p>
       ${chips ? `<div class="allocs">${chips}</div>` : ''}
-      <div class="actions" style="margin-bottom:10px"><button class="btn small" data-act="plan" data-k="${k}">تعديل التوزيع</button></div></div>`;
+      <div class="actions" style="margin-bottom:10px"><button class="btn small" data-act="plan" data-k="${k}">تعديل التوزيع</button></div>` : ''}</div>`;
+  } else if (d.surplus > 0) {
+    const chips = d.covers.map(c => `<span class="alloc">${dayName(c.key)} <span class="num">${shortD(c.key)}</span>: <b class="num good">+${fm(c.c)}</b></span>`).join('');
+    defBox = `<div class="box"><div class="kv"><span>فائض هذا اليوم</span><b class="good">${money(d.surplus)}</b></div>
+      ${chips ? `<p class="hint" style="margin:6px 0">ألغى خصومات من هذه الأيام:</p><div class="allocs">${chips}</div>` : ''}
+      ${d.toReserve ? `<div class="kv"><span>أُضيف للطوارئ</span><b class="good">${money(d.toReserve)}</b></div>` : ''}</div>`;
   }
   $('#dayBody').innerHTML = `
     <div class="grab"></div>
@@ -1167,27 +1135,17 @@ function renderDaySheet() {
       <div class="kv"><span>الضخ الأساسي</span><b>${money(d.base)}</b></div>
       ${deds || '<div class="kv"><span>الخصم</span><b>0</b></div>'}
       <div class="kv"><span>المتاح الفعلي</span><b>${money(d.available)}</b></div>
-      ${injectRow('ضخ اليوم', 'daily', k, d.inject, d.available)}
-      ${d.weekInject ? injectRow('الضخ الأسبوعي', 'weekly', k, d.weekInject, E.toC(App.state.settings.weeklyInjection)) : ''}
-      <div class="kv"><span>المصروف من اليومي</span><b>${money(d.spent)}</b></div>
+      <div class="kv"><span>المصروف</span><b>${money(d.spent)}</b></div>
       <div class="kv"><span>${d.diff < 0 ? 'العجز' : 'الفائض'}</span><b class="${d.diff < 0 ? 'bad' : d.diff > 0 ? 'good' : ''}"><span class="num">${fmtNum(d.diff, 's')}</span> ر.س</b></div>
     </div>
     ${defBox}
-    <div class="sheet-h" style="margin-top:4px"><h2 style="font-size:1rem">حركات اليوم</h2><button class="btn small primary" data-act="add" data-k="${k}">+ مصروف</button></div>
-    <div class="tx-in-day">${txs.length ? txs.map(t => txRow(t, false)).join('') : '<div class="empty" style="padding:18px">لا حركات في هذا اليوم</div>'}</div>`;
-}
-
-function injectRow(label, kind, k, st, amount) {
-  if (st === 'auto' || st === 'none') return '';
-  const txt = st === 'confirmed' ? `<b class="good">✓ تم (${fm(amount)} ر.س)</b> <button class="link" data-act="uninject" data-kind="${kind}" data-k="${k}">تراجع</button>`
-    : st === 'pending' ? `<button class="btn small primary" data-act="inject" data-kind="${kind}" data-k="${k}">تأكيد ضخ ${fm(amount)} ر.س</button>`
-    : '<b class="muted">لم يحن بعد</b>';
-  return `<div class="kv" style="align-items:center"><span>${label}</span><span style="color:inherit">${txt}</span></div>`;
+    <div class="sheet-h" style="margin-top:4px"><h2 style="font-size:1rem">مصروفات اليوم</h2><button class="btn small primary" data-act="add" data-k="${k}">+ مصروف</button></div>
+    <div class="tx-in-day">${txs.length ? txs.map(t => txRow(t, false)).join('') : '<div class="empty" style="padding:18px">لا مصروفات في هذا اليوم</div>'}</div>`;
 }
 
 /* ---------------- deficit plan sheet ---------------- */
 function openPlan(k) {
-  const d = App.res.byKey[k]; if (!d || !d.deficit) return;
+  const d = App.res.byKey[k]; if (!d || d.deficit <= d.fromReserve) return;
   const cur = App.state.plans[k];
   const p = clone(cur || App.state.settings.deficit);
   if (!p.days) p.days = App.state.settings.deficit.days || 7;
@@ -1217,9 +1175,10 @@ function renderPlanSheet() {
     cal += `<button type="button" data-date="${c}"${dis ? ' disabled' : ''} class="${sel ? 'sel' : ''}"><span class="num">${+c.slice(8)}</span>${(i === 0 || c.slice(8) === '01') ? `<small>${dfMs.format(D.parse(c))}</small>` : ''}</button>`;
   }
   cal += '</div>';
-  const chips = pd && pd.allocs.length ? pd.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c)}</b></span>`).join('') : '';
+  const chips = pd && pd.allocs.length ? pd.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c - (a.covered || 0))}</b></span>`).join('') : '';
   let pnote = '';
-  if (pd && pd.waived) pnote = 'لن يُخصم شيء من الأيام القادمة، ويتحمل الحساب الأسبوعي المبلغ.';
+  if (pd && pd.fromReserve) pnote += `يُغطّى ${fm(pd.fromReserve)} ر.س من رصيد الطوارئ، والباقي ${fm(pd.deficit - pd.fromReserve)} ر.س يُوزَّع. `;
+  if (pd && pd.waived) pnote += 'لن يُخصم شيء من الأيام القادمة.';
   else if (pd) {
     if (pd.extended) pnote += `امتد الخصم لأيام إضافية حتى لا ينزل أي يوم عن ${fm(App.res.floor)} ر.س. `;
     if (pd.fallback) pnote += 'لا توجد أيام متبقية مناسبة فنُقل الخصم لليوم التالي. ';
@@ -1232,7 +1191,7 @@ function renderPlanSheet() {
     ${opt('spread', 'بالتساوي على عدد أيام', 'اختر 3 أو 7 أو 14 أو اكتب العدد', spreadX)}
     ${opt('week', 'على باقي أيام الأسبوع', weekLeft >= 1 ? `${daysWord(weekLeft)} حتى ${dayName(D.weekEnd(k, s.weekStartDay))}` : 'هذا آخر يوم في الأسبوع — سيُنقل لليوم التالي')}
     ${opt('manual', 'أيام محددة من التقويم', 'اضغط على الأيام التي تريد الخصم منها', cal)}
-    ${opt('none', 'بدون خصم', 'يتحمله الحساب الأسبوعي ولا تتأثر الأيام القادمة')}
+    ${opt('none', 'بدون خصم', 'يُتجاوز العجز ولا تتأثر الأيام القادمة')}
     <div class="preview"><h4>المعاينة</h4>${chips ? `<div class="allocs">${chips}</div>` : ''}${pnote ? `<p class="hint" style="margin:0">${pnote}</p>` : ''}</div>
     <div class="actions">
       <button class="btn primary" type="button" data-act="psave">حفظ لهذا اليوم</button>
@@ -1296,17 +1255,11 @@ function onSettingChange(e) {
   } else v = el.value;
   if (path === 'startDate' && !D.valid(v)) { toast('تاريخ غير صالح'); el.value = App.state.settings.startDate; return; }
   setPath(App.state.settings, path, v);
-  if (path === 'autoInject.daily' || path === 'autoInject.weekly') {
-    const kind = path.split('.')[1];
-    // switching to manual affects today onward; past injections stay as they were
-    if (!v) App.state.settings.autoInject[kind + 'Since'] = App.today;
-  }
   save();
   if (path === 'theme') applyTheme();
   fillSettings();
   renderAll();
   toast(path === 'theme' ? 'تم تغيير المظهر'
-    : path.startsWith('autoInject.') ? (v ? 'الضخ تلقائي الآن، وضُخّ كل ما كان معلّقًا' : 'من اليوم: الضخ ينتظر تأكيدك')
     : 'تم التحديث وإعادة حساب الأيام');
 }
 function applyTheme() {
@@ -1334,7 +1287,7 @@ function importData(file) {
     let st;
     try { st = E.normalizeState(JSON.parse(r.result), App.today); }
     catch (e) { toast('الملف غير صالح أو ليس نسخة من تدفّق'); return; }
-    if (!await ask(`استيراد ${st.transactions.length} حركة؟ ستُستبدل البيانات الحالية.`, 'استيراد')) return;
+    if (!await ask(`استيراد ${st.transactions.length} مصروف؟ ستُستبدل البيانات الحالية.`, 'استيراد')) return;
     App.state = st; save(); applyTheme(); fillSettings(); App.prev.clear(); renderAll(); toast('تم الاستيراد');
   };
   r.onerror = () => toast('تعذّرت قراءة الملف');
@@ -1345,31 +1298,35 @@ function importData(file) {
 function openOnboard() {
   const s = App.state.settings;
   $('#obStart').value = s.startDate;
-  $('#obDaily').value = s.opening.daily; $('#obWeekly').value = s.opening.weekly;
+  $('#obReserve').value = s.openingReserve || '';
   $('#onboardSheet').showModal();
 }
 function submitOnboard(e) {
   e.preventDefault();
   const s = App.state.settings, start = $('#obStart').value;
-  const vals = ['obDaily', 'obWeekly'].map(id => parseAmount($('#' + id).value || '0', { allowZero: true, signed: true }));
+  const reserve = parseAmount($('#obReserve').value || '0', { allowZero: true });
   if (!D.valid(start)) { $('#obErr').textContent = 'اختر تاريخ بدء صحيحًا'; return; }
-  if (vals.some(isNaN)) { $('#obErr').textContent = 'تحقق من المبالغ'; return; }
+  if (isNaN(reserve)) { $('#obErr').textContent = 'تحقق من مبلغ الطوارئ'; return; }
   s.startDate = start;
-  [s.opening.daily, s.opening.weekly] = vals;
+  s.openingReserve = reserve;
   App.firstRun = false; save(); $('#onboardSheet').close(); renderAll(); setView('daily');
 }
 
 /* ---------------- events ---------------- */
 function bind() {
-  $('#fab').onclick = () => openEntry({ type: 'expense' });
+  $('#fab').onclick = () => openEntry();
   $('#btnSettings').onclick = () => { fillSettings(); $('#settingsSheet').showModal(); };
   $('#btnTheme').onclick = toggleTheme;
   $$('.seg[role="tablist"] button').forEach(b => b.onclick = () => setView(b.dataset.view));
   $('#moreDays').onclick = () => { App.back += 14; renderDaily(); renderWeekly(); };
   $('#moreTx').onclick = () => { App.txLimit += 60; renderTx(); };
-  $('#txFilter').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; App.txFilter = b.dataset.f; $$('#txFilter .chip').forEach(c => c.classList.toggle('on', c === b)); renderTx(); };
-  $$('[data-new]').forEach(b => b.onclick = () => openEntry({ type: b.dataset.new }));
-  $('#entryType').onclick = e => { const b = e.target.closest('[data-type]'); if (b) setEntryType(b.dataset.type); };
+  $('#fdPanel').onclick = e => { const b = e.target.closest('[data-ev]'); if (b) openEvents(b.dataset.ev); };
+  $('#eventsSheet').addEventListener('click', e => {
+    const f = e.target.closest('[data-evf]');
+    if (f) { App.evFilter = f.dataset.evf; renderEvents(); return; }
+    const r = e.target.closest('[data-day]');
+    if (r) { $('#eventsSheet').close(); openDay(r.dataset.day); }
+  });
   $('#entryForm').onsubmit = submitEntry;
   $('#fDelete').onclick = deleteEntry;
   $('#onboardForm').onsubmit = submitOnboard;
@@ -1386,16 +1343,8 @@ function bind() {
   $('#planSheet').addEventListener('change', onPlanEvent);
 
   // list interactions (delegated)
-  const onInjectAct = act => {
-    if (act.dataset.act === 'inject') { setConfirmed(act.dataset.kind, act.dataset.k, true); toast(act.dataset.kind === 'weekly' ? 'تم الضخ الأسبوعي' : 'تم ضخ متاح اليوم'); return true; }
-    if (act.dataset.act === 'uninject') { setConfirmed(act.dataset.kind, act.dataset.k, false); toast('أُلغي تأكيد الضخ'); return true; }
-    if (act.dataset.act === 'inject-all') { confirmAllPending(); return true; }
-    return false;
-  };
-  $('#pendingBanner').addEventListener('click', e => { const act = e.target.closest('[data-act]'); if (act) onInjectAct(act); });
   const listClick = e => {
     const act = e.target.closest('[data-act]');
-    if (act && onInjectAct(act)) { e.stopPropagation(); return; }
     if (act && act.dataset.act === 'plan') { e.stopPropagation(); openPlan(act.dataset.k); return; }
     const card = e.target.closest('.day[data-key]');
     if (card) openDay(card.dataset.key);
@@ -1403,8 +1352,6 @@ function bind() {
   $('#dayList').addEventListener('click', listClick);
   $('#dayList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.day')) openDay(e.target.dataset.key); });
   $('#weekList').addEventListener('click', e => {
-    const act = e.target.closest('[data-act]');
-    if (act && onInjectAct(act)) return;
     const card = e.target.closest('.wk[data-key]'); if (!card) return;
     const ws = card.dataset.key;
     const need = D.diff(ws, App.today);
@@ -1416,9 +1363,8 @@ function bind() {
   $('#daySheet').addEventListener('click', e => {
     const b = e.target.closest('[data-act],[data-tx]'); if (!b) return;
     if (b.dataset.tx) openEntry({ id: b.dataset.tx });
-    else if (onInjectAct(b)) return;
     else if (b.dataset.act === 'plan') openPlan(b.dataset.k);
-    else if (b.dataset.act === 'add') openEntry({ type: 'expense', date: b.dataset.k });
+    else if (b.dataset.act === 'add') openEntry({ date: b.dataset.k });
   });
 
   // generic sheet behaviour: close buttons + tap on backdrop
