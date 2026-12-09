@@ -78,13 +78,21 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .fd-bal{gap:1px} .fd-c>.fd-row{font-size:inherit;color:inherit;overflow:visible} .fd-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
 .fd-bal .fd-row b{font-size:1.3rem;transition:color .4s} .fd-bal .fd-row>span{font-size:.72rem;color:var(--muted);white-space:nowrap}
 .fd-bal>small{transition:color .4s}
-.dbar{position:relative;height:14px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden}
-.dbar-w{display:flex;align-items:center;gap:6px;margin-top:6px}
-.dbar-w>em{font-style:normal;font-size:.68rem;font-weight:700;white-space:nowrap;opacity:.45;transition:opacity .4s}
-.dbar-w>em.on{opacity:1} .dbar-w>em.g{color:var(--good)} .dbar-w>em.r{color:var(--bad)} .dbar-w>.dbar{flex:1}
-.dbar::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--text);opacity:.5}
-.dbar>i{position:absolute;top:0;bottom:0;width:0;border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1),background-color .4s}
-.dbar>i.pos{left:50%;background:var(--good)} .dbar>i.neg{right:50%;background:var(--bad)}
+.viz{display:flex;align-items:stretch;gap:4px;margin-top:8px;min-height:34px}
+.pill{flex:1 1 0;min-width:0;max-width:52px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:3px 0;
+  background:color-mix(in srgb,var(--bad) var(--a,30%),var(--surface));color:var(--text);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
+  transition:opacity .3s,transform .3s,background-color .4s;cursor:pointer;position:relative}
+.pill b{font-size:.72rem;font-weight:700} .pill small{font-size:.62rem;font-variant-numeric:tabular-nums;direction:ltr}
+.pill.end{outline:2px solid var(--bad);outline-offset:1px}
+.pill.end::after{content:'ينتهي';position:absolute;top:-10px;inset-inline-end:-2px;font-size:.55rem;font-weight:700;background:var(--bad);color:#fff;border-radius:6px;padding:0 4px;line-height:1.5}
+.pill.rest{background:var(--surface-2);flex:0 0 auto;min-width:44px;padding:3px 6px}
+.fd-c .viz .pill b{font-size:.8rem;color:var(--text);white-space:nowrap} .fd-c .viz .pill small{white-space:nowrap}
+.pill.gone{opacity:0;transform:scale(.6)}
+.pill.new{animation:pillIn .35s ease both}
+@keyframes pillIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.viz.dots{align-items:center;gap:6px;min-height:22px}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--good);flex:none;background:linear-gradient(to left,var(--good) var(--f,100%),transparent var(--f,100%));animation:pillIn .35s ease both}
+.viz.dots>em{font-style:normal;font-size:.72rem;color:var(--muted);font-weight:600}
 .fd-c.def .fd-row b{color:var(--bad)} .fd-c.res .fd-row b{color:var(--good)} .fd-c.zero .fd-row b{color:var(--muted)}
 .fd-c{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 10px 7px;min-width:0;display:flex;flex-direction:column;line-height:1.3;cursor:pointer;text-align:start;color:inherit;font:inherit}
 .fd-c>span{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -250,7 +258,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
 @media (min-width:720px){
   .net-v{font-size:1.8rem}
-  .fd{gap:10px} .fd-c{padding:8px 12px} .fd-c b{font-size:1.15rem} .fd-bal .fd-row b{font-size:1.45rem} .fd-all{max-width:none}
+  .fd{gap:10px} .fd-c{padding:8px 12px} .fd-c b{font-size:1.15rem} .fd-bal .fd-row b{font-size:1.45rem} .fd-all{max-width:none} .pill small{font-size:.7rem}
 }
 @media (max-width:360px){ .d-grid dd{font-size:.88rem} .fd-c b{font-size:.92rem} .fd-c{padding:6px 8px} }
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -835,34 +843,89 @@ function renderSummary() {
 }
 
 /** Last coming day that still carries a deduction (when the current deficit ends). */
-function deficitEndKey() {
-  const r = App.res; let end = null;
-  r.days.forEach(d => { if (d.key >= App.today && d.deducted > 0) end = d.key; });
-  return end;
+const DAY_LETTER = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+/** Coming days that still carry a deduction (what the remaining deficit will take). */
+function comingDeductions() {
+  return App.res.days.filter(d => d.key > App.today && d.deducted > 0);
 }
 /** One balance: + accumulated surplus, − remaining deficit (they never coexist). */
 function renderBalance() {
   const r = App.res, v = r.reserve - r.outstanding, panel = $('#fdPanel');
   if (!panel.firstElementChild) {
-    panel.innerHTML = `<button class="fd-c fd-bal" data-ev="all"><span class="fd-row"><span id="balLbl"></span><b id="balVal"></b></span>
-      <small id="balSub"></small><span class="dbar-w" aria-hidden="true"><em class="g" id="balG">فائض</em><span class="dbar"><i id="balBar"></i></span><em class="r" id="balR">عجز</em></span></button>
+    panel.innerHTML = `<div class="fd-c fd-bal" role="button" tabindex="0" data-ev="all"><span class="fd-row"><span id="balLbl"></span><b id="balVal"></b></span>
+      <small id="balSub"></small><div class="viz" id="balViz"></div></div>
       <button class="fd-all" data-ev="all">عرض كل الحالات</button>`;
   }
   const card = panel.firstElementChild;
   card.className = 'fd-c fd-bal ' + (v > 0 ? 'res' : v < 0 ? 'def' : 'zero');
   $('#balLbl').textContent = v > 0 ? 'رصيد الفائض' : v < 0 ? 'عجز متبقٍ' : 'متعادل';
   $('#balVal').innerHTML = numSpan('fd:bal', v, 's') + ' <small>ر.س</small>';
+  const days = v < 0 ? comingDeductions() : [];
   let sub;
-  if (v < 0) { const e = deficitEndKey(); sub = 'يُخصم من الأيام القادمة' + (e ? ` · ينتهي ${dayName(e)} ${shortD(e)}` : ''); }
-  else sub = v > 0 ? 'يغطي أي عجز قادم' : 'لا فائض ولا عجز';
+  if (v < 0) {
+    const e = days.length ? days[days.length - 1].key : null;
+    sub = e ? `يُخصم من ${daysWord(days.length)} · ينتهي ${dayName(e)} ${shortD(e)}` : 'يُخصم من الأيام القادمة';
+  } else if (v > 0) {
+    const n = Math.round(v / Math.max(1, r.base) * 10) / 10;
+    sub = `يغطي تجاوزًا بحجم ${Number.isInteger(n) ? daysWord(n) : nf.format(n) + ' يوم'} من الضخ`;
+  } else sub = 'لا فائض ولا عجز';
   $('#balSub').textContent = sub;
-  // diverging bar: half width = one week of allowance
-  const scale = Math.max(1, r.base * 7), w = Math.min(50, Math.abs(v) / scale * 50);
-  const bar = $('#balBar');
-  bar.className = v >= 0 ? 'pos' : 'neg';
-  bar.style.width = (v ? Math.max(3, w) : 0) + '%';
-  $('#balG').classList.toggle('on', v > 0); $('#balR').classList.toggle('on', v < 0);
-  card.setAttribute('aria-label', `${$('#balLbl').textContent}: ${fmtNum(v, 's')} ريال — ${sub}`);
+  renderViz(v, days);
+  card.setAttribute('aria-label', `${$('#balLbl').textContent}: ${fmtNum(v, 's')} ريال — ${sub}. اضغط لعرض كل الحالات`);
+}
+
+/** Deficit: one tile per coming deducted day. Surplus: one circle per day of allowance. */
+function renderViz(v, days) {
+  const viz = $('#balViz'), base = Math.max(1, App.res.base);
+  if (v >= 0) {
+    viz.className = 'viz dots';
+    viz.hidden = v === 0;
+    const units = v / base, n = Math.min(7, Math.ceil(units));
+    let h = '';
+    for (let i = 0; i < n; i++) {
+      const f = Math.min(1, units - i);
+      h += `<span class="dot" style="--f:${Math.round(f * 100)}%"></span>`;
+    }
+    if (units > 7) h += `<em>+${nf.format(Math.round((units - 7) * 10) / 10)}</em>`;
+    if (viz.innerHTML !== h) viz.innerHTML = h;
+    viz.title = 'كل دائرة = ضخ يوم واحد';
+    return;
+  }
+  if (viz.classList.contains('dots')) viz.innerHTML = '';
+  viz.className = 'viz'; viz.hidden = false; viz.title = '';
+  const shown = days.length > 7 ? days.slice(0, 6) : days, rest = days.length - shown.length;
+  const want = shown.map((d, i) => ({ key: d.key, c: d.deducted, end: !rest && i === shown.length - 1 }));
+  if (rest) want.push({ key: 'more', more: rest, end: true, last: days[days.length - 1].key });
+  // keyed update so tiles fade out / in (a surplus takes tiles away from the end)
+  const old = new Map();
+  $$('.pill', viz).forEach(el => { if (!el.classList.contains('gone')) old.set(el.dataset.k, el); });
+  const keep = new Set(want.map(w => w.key));
+  const leaving = [...old.entries()].filter(([k]) => !keep.has(k)).reverse();
+  leaving.forEach(([, el], i) => setTimeout(() => {
+    el.classList.add('gone');
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 320);
+  }, reduceMotion ? 0 : i * 90));
+  const animate = viz.dataset.init === '1';
+  let prev = null;
+  want.forEach(w => {
+    let el = old.get(w.key), fresh = false;
+    if (!el) { el = document.createElement('span'); el.dataset.k = w.key; fresh = animate; }
+    el.className = 'pill' + (w.more ? ' rest' : '') + (w.end ? ' end' : '') + (fresh ? ' new' : '');
+    if (w.more) {
+      el.innerHTML = `<b dir="ltr">+${w.more}</b><small>${w.more <= 10 ? 'أيام' : 'يومًا'}</small>`;
+      el.title = `${daysWord(w.more)} أخرى حتى ${dayName(w.last)} ${shortD(w.last)}`;
+      el.dataset.day = w.last;
+    } else {
+      el.style.setProperty('--a', Math.round(18 + Math.min(1, w.c / base) * 62) + '%');
+      el.innerHTML = `<b>${DAY_LETTER[D.dow(w.key)]}</b><small>−${fm(w.c)}</small>`;
+      el.title = `${dayName(w.key)} ${shortD(w.key)}: خصم ${fm(w.c)} ر.س`;
+      el.dataset.day = w.key;
+    }
+    const ref = prev ? prev.nextSibling : viz.firstChild;
+    if (el !== ref) viz.insertBefore(el, ref);
+    prev = el;
+  });
+  viz.dataset.init = '1';
 }
 
 function dayState(d) {
@@ -1360,7 +1423,12 @@ function bind() {
   $$('.seg[role="tablist"] button').forEach(b => b.onclick = () => setView(b.dataset.view));
   $('#moreDays').onclick = () => { App.back += 14; renderDaily(); renderWeekly(); };
   $('#moreTx').onclick = () => { App.txLimit += 60; renderTx(); };
-  $('#fdPanel').onclick = e => { const b = e.target.closest('[data-ev]'); if (b) openEvents(b.dataset.ev); };
+  $('#fdPanel').onclick = e => {
+    const t = e.target.closest('[data-day]');
+    if (t) { openDay(t.dataset.day); return; }
+    const b = e.target.closest('[data-ev]'); if (b) openEvents(b.dataset.ev);
+  };
+  $('#fdPanel').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.fd-bal')) { e.preventDefault(); openEvents('all'); } });
   $('#eventsSheet').addEventListener('click', e => {
     const f = e.target.closest('[data-evf]');
     if (f) { App.evFilter = f.dataset.evf; renderEvents(); return; }
