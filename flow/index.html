@@ -78,8 +78,11 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .fd-bal{gap:1px} .fd-c>.fd-row{font-size:inherit;color:inherit;overflow:visible} .fd-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
 .fd-bal .fd-row b{font-size:1.3rem;transition:color .4s} .fd-bal .fd-row>span{font-size:.72rem;color:var(--muted);white-space:nowrap}
 .fd-bal>small{transition:color .4s}
-.dbar{position:relative;height:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden;margin-top:5px}
-.dbar::after{content:'';position:absolute;top:-1px;bottom:-1px;left:50%;width:2px;margin-left:-1px;background:var(--muted);opacity:.55}
+.dbar{position:relative;height:14px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden}
+.dbar-w{display:flex;align-items:center;gap:6px;margin-top:6px}
+.dbar-w>em{font-style:normal;font-size:.68rem;font-weight:700;white-space:nowrap;opacity:.45;transition:opacity .4s}
+.dbar-w>em.on{opacity:1} .dbar-w>em.g{color:var(--good)} .dbar-w>em.r{color:var(--bad)} .dbar-w>.dbar{flex:1}
+.dbar::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--text);opacity:.5}
 .dbar>i{position:absolute;top:0;bottom:0;width:0;border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1),background-color .4s}
 .dbar>i.pos{left:50%;background:var(--good)} .dbar>i.neg{right:50%;background:var(--bad)}
 .fd-c.def .fd-row b{color:var(--bad)} .fd-c.res .fd-row b{color:var(--good)} .fd-c.zero .fd-row b{color:var(--muted)}
@@ -842,7 +845,7 @@ function renderBalance() {
   const r = App.res, v = r.reserve - r.outstanding, panel = $('#fdPanel');
   if (!panel.firstElementChild) {
     panel.innerHTML = `<button class="fd-c fd-bal" data-ev="all"><span class="fd-row"><span id="balLbl"></span><b id="balVal"></b></span>
-      <small id="balSub"></small><span class="dbar" aria-hidden="true"><i id="balBar"></i></span></button>
+      <small id="balSub"></small><span class="dbar-w" aria-hidden="true"><em class="g" id="balG">فائض</em><span class="dbar"><i id="balBar"></i></span><em class="r" id="balR">عجز</em></span></button>
       <button class="fd-all" data-ev="all">عرض كل الحالات</button>`;
   }
   const card = panel.firstElementChild;
@@ -857,7 +860,8 @@ function renderBalance() {
   const scale = Math.max(1, r.base * 7), w = Math.min(50, Math.abs(v) / scale * 50);
   const bar = $('#balBar');
   bar.className = v >= 0 ? 'pos' : 'neg';
-  bar.style.width = w + '%';
+  bar.style.width = (v ? Math.max(3, w) : 0) + '%';
+  $('#balG').classList.toggle('on', v > 0); $('#balR').classList.toggle('on', v < 0);
   card.setAttribute('aria-label', `${$('#balLbl').textContent}: ${fmtNum(v, 's')} ريال — ${sub}`);
 }
 
