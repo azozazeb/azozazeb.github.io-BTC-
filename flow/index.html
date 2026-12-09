@@ -74,7 +74,15 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .net-sub{flex-basis:100%;font-size:.78rem;color:var(--muted);line-height:1.4}
 .icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
 .icon-btn:active{transform:scale(.96)}
-.fd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:stretch}
+.fd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.fd-bal{gap:1px} .fd-c>.fd-row{font-size:inherit;color:inherit;overflow:visible} .fd-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.fd-bal .fd-row b{font-size:1.3rem;transition:color .4s} .fd-bal .fd-row>span{font-size:.72rem;color:var(--muted);white-space:nowrap}
+.fd-bal>small{transition:color .4s}
+.dbar{position:relative;height:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden;margin-top:5px}
+.dbar::after{content:'';position:absolute;top:-1px;bottom:-1px;left:50%;width:2px;margin-left:-1px;background:var(--muted);opacity:.55}
+.dbar>i{position:absolute;top:0;bottom:0;width:0;border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1),background-color .4s}
+.dbar>i.pos{left:50%;background:var(--good)} .dbar>i.neg{right:50%;background:var(--bad)}
+.fd-c.def .fd-row b{color:var(--bad)} .fd-c.res .fd-row b{color:var(--good)} .fd-c.zero .fd-row b{color:var(--muted)}
 .fd-c{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 10px 7px;min-width:0;display:flex;flex-direction:column;line-height:1.3;cursor:pointer;text-align:start;color:inherit;font:inherit}
 .fd-c>span{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fd-c b{font-size:1.05rem;font-weight:700;white-space:nowrap} .fd-c b small{font-size:.7rem;font-weight:500;color:var(--muted)}
@@ -239,7 +247,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
 @media (min-width:720px){
   .net-v{font-size:1.8rem}
-  .fd{gap:10px} .fd-c{padding:8px 12px} .fd-c b{font-size:1.15rem} .fd-all{max-width:none}
+  .fd{gap:10px} .fd-c{padding:8px 12px} .fd-c b{font-size:1.15rem} .fd-bal .fd-row b{font-size:1.45rem} .fd-all{max-width:none}
 }
 @media (max-width:360px){ .d-grid dd{font-size:.88rem} .fd-c b{font-size:.92rem} .fd-c{padding:6px 8px} }
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -323,7 +331,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
     <div class="sheet-h"><h2>أهلًا بك في تدفّق</h2></div>
     <p class="hint">كل يوم له مبلغ متاح (الضخ اليومي). سجّل مصروفك، والتطبيق يحسب الفائض والعجز ويوزّعه على الأيام القادمة.</p>
     <div class="field"><label for="obStart">تاريخ البدء</label><input type="date" id="obStart"></div>
-    <div class="field"><label for="obReserve">رصيد الطوارئ الحالي (اختياري)</label><input id="obReserve" inputmode="decimal" dir="ltr" placeholder="0"></div>
+    <div class="field"><label for="obReserve">رصيد الفائض الحالي (اختياري)</label><input id="obReserve" inputmode="decimal" dir="ltr" placeholder="0"></div>
     <p class="hint">مبلغ فائض متراكم عندك الآن، يُستخدم أولًا لتغطية أي عجز قادم.</p>
     <p class="error" id="obErr" role="alert"></p>
     <div class="actions"><button class="btn primary" type="submit">ابدأ</button></div>
@@ -358,7 +366,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
           </select></label>
         <label class="field" id="defDaysWrap"><span>عدد الأيام</span><input data-path="deficit.days" data-kind="int" data-min="1" data-max="365" inputmode="numeric" dir="ltr"></label>
       </div>
-      <p class="hint">تُطبَّق على كل تجاوز لم تحدد له طريقة خاصة. رصيد الطوارئ يغطي العجز أولًا، والباقي يُوزَّع.</p>
+      <p class="hint">تُطبَّق على كل تجاوز لم تحدد له طريقة خاصة. رصيد الفائض يغطي العجز أولًا، والباقي يُوزَّع.</p>
       <label class="switch"><span><b>الحد الأدنى لليوم</b><br><small class="muted">لا ينزل متاح أي يوم عن هذا الحد بسبب الخصم، والباقي يمتد لأيام إضافية.</small></span><input type="checkbox" data-path="minDaily.enabled" role="switch"></label>
       <label class="field"><span>قيمة الحد الأدنى</span><input data-path="minDaily.value" data-kind="num" inputmode="decimal" dir="ltr"></label>
     </fieldset>
@@ -369,7 +377,7 @@ legend{font-weight:700;font-size:.95rem;padding:0 6px}
 
     <fieldset><legend>نقطة البداية</legend>
       <label class="field"><span>تاريخ البدء</span><input type="date" data-path="startDate"></label>
-      <label class="field"><span>رصيد الطوارئ في تاريخ البدء</span><input data-path="openingReserve" data-kind="num" inputmode="decimal" dir="ltr"></label>
+      <label class="field"><span>رصيد الفائض في تاريخ البدء</span><input data-path="openingReserve" data-kind="num" inputmode="decimal" dir="ltr"></label>
     </fieldset>
 
     <fieldset><legend>المظهر</legend>
@@ -819,12 +827,38 @@ function renderSummary() {
   net.innerHTML = (m.net > 0 ? '<span class="arrow" aria-label="فائض">▲</span>' : m.net < 0 ? '<span class="arrow" aria-label="عجز">▼</span>' : '')
     + numSpan('net', m.net, 's') + ' <small>ر.س</small>';
   $('#netSub').innerHTML = `${m.net > 0 ? 'فائض' : m.net < 0 ? 'عجز' : 'متعادل'} · المتاح ${numSpan('mav', m.available)} · المصروف ${numSpan('msp', m.spent)}`;
-  const out = r.outstanding, res = r.reserve;
-  $('#fdPanel').innerHTML = `
-    <button class="fd-c ${out > 0 ? 'def' : 'zero'}" data-ev="deficit"><span>العجز المتبقي</span><b>${numSpan('fd:out', out)} <small>ر.س</small></b><small>${out > 0 ? 'يُخصم من الأيام القادمة' : 'لا عجز متراكم'}</small></button>
-    <button class="fd-c ${res > 0 ? 'res' : 'zero'}" data-ev="surplus"><span>رصيد الطوارئ</span><b>${numSpan('fd:res', res)} <small>ر.س</small></b><small>${res > 0 ? 'يغطي أي عجز قادم' : 'الفائض المتراكم'}</small></button>
-    <button class="fd-all" data-ev="all">عرض كل الحالات</button>`;
+  renderBalance();
   animateNums($('#hdr'));
+}
+
+/** Last coming day that still carries a deduction (when the current deficit ends). */
+function deficitEndKey() {
+  const r = App.res; let end = null;
+  r.days.forEach(d => { if (d.key >= App.today && d.deducted > 0) end = d.key; });
+  return end;
+}
+/** One balance: + accumulated surplus, − remaining deficit (they never coexist). */
+function renderBalance() {
+  const r = App.res, v = r.reserve - r.outstanding, panel = $('#fdPanel');
+  if (!panel.firstElementChild) {
+    panel.innerHTML = `<button class="fd-c fd-bal" data-ev="all"><span class="fd-row"><span id="balLbl"></span><b id="balVal"></b></span>
+      <small id="balSub"></small><span class="dbar" aria-hidden="true"><i id="balBar"></i></span></button>
+      <button class="fd-all" data-ev="all">عرض كل الحالات</button>`;
+  }
+  const card = panel.firstElementChild;
+  card.className = 'fd-c fd-bal ' + (v > 0 ? 'res' : v < 0 ? 'def' : 'zero');
+  $('#balLbl').textContent = v > 0 ? 'رصيد الفائض' : v < 0 ? 'عجز متبقٍ' : 'متعادل';
+  $('#balVal').innerHTML = numSpan('fd:bal', v, 's') + ' <small>ر.س</small>';
+  let sub;
+  if (v < 0) { const e = deficitEndKey(); sub = 'يُخصم من الأيام القادمة' + (e ? ` · ينتهي ${dayName(e)} ${shortD(e)}` : ''); }
+  else sub = v > 0 ? 'يغطي أي عجز قادم' : 'لا فائض ولا عجز';
+  $('#balSub').textContent = sub;
+  // diverging bar: half width = one week of allowance
+  const scale = Math.max(1, r.base * 7), w = Math.min(50, Math.abs(v) / scale * 50);
+  const bar = $('#balBar');
+  bar.className = v >= 0 ? 'pos' : 'neg';
+  bar.style.width = w + '%';
+  card.setAttribute('aria-label', `${$('#balLbl').textContent}: ${fmtNum(v, 's')} ريال — ${sub}`);
 }
 
 function dayState(d) {
@@ -863,7 +897,7 @@ function groupDeductions(d) {
 /** One line explaining how a deficit day was handled. */
 function deficitText(d) {
   const parts = [];
-  if (d.fromReserve > 0) parts.push(`غطّت الطوارئ ${money(d.fromReserve)}`);
+  if (d.fromReserve > 0) parts.push(`غطّاه رصيد الفائض ${money(d.fromReserve)}`);
   if (d.distributed > 0) parts.push(`${d.fromReserve > 0 ? 'والباقي ' + money(d.distributed) + ' ' : ''}${esc(planText(d))}`);
   else if (d.waived > 0) parts.push(`${money(d.waived)} بدون خصم`);
   if (d.recovered > 0) parts.push(`غطّى الفائض منه ${money(d.recovered)}`);
@@ -874,7 +908,7 @@ function surplusText(d) {
   const parts = [];
   const cov = d.covers.reduce((t, c) => t + c.c, 0);
   if (cov > 0) parts.push(`غطّى ${money(cov)} من العجز`);
-  if (d.toReserve > 0) parts.push(`أضاف ${money(d.toReserve)} للطوارئ`);
+  if (d.toReserve > 0) parts.push(`أضاف ${money(d.toReserve)} لرصيد الفائض`);
   return parts.join(' · ');
 }
 const uniq = a => [...new Set(a)];
@@ -944,11 +978,11 @@ function weekHtml(w) {
   const pct = w.available > 0 ? Math.min(100, w.spent / w.available * 100) : (w.spent > 0 ? 100 : 0);
   let notes = '';
   if (w.carriedOut > 0) notes += `<p class="n def">${ic.split}<span>رحّل عجز ${money(w.carriedOut)} إلى الأسابيع التالية</span></p>`;
-  if (w.fromReserve > 0) notes += `<p class="n res">${ic.shield}<span>غطّت الطوارئ ${money(w.fromReserve)} من عجزه</span></p>`;
+  if (w.fromReserve > 0) notes += `<p class="n res">${ic.shield}<span>غطّى رصيد الفائض ${money(w.fromReserve)} من عجزه</span></p>`;
   if (w.surplus > 0) {
     const parts = [];
     if (w.coveredDeficit > 0) parts.push(`غطّى ${money(w.coveredDeficit)} من العجز`);
-    if (w.toReserve > 0) parts.push(`أضاف ${money(w.toReserve)} للطوارئ`);
+    if (w.toReserve > 0) parts.push(`أضاف ${money(w.toReserve)} لرصيد الفائض`);
     notes += `<p class="n res">${ic.up}<span>فائض ${money(w.surplus)}${parts.length ? ' · ' + parts.join(' · ') : ''}</span></p>`;
   }
   if (w.carriedIn > 0) notes += `<p class="n ded">${ic.down}<span>خُصم منه ${money(w.carriedIn)} بسبب تجاوزات أسابيع سابقة</span></p>`;
@@ -1000,7 +1034,7 @@ function renderTx() {
 /* ---------------- deficit / surplus list ---------------- */
 function openEvents(f = 'all') { App.evFilter = f; renderEvents(); $('#eventsSheet').showModal(); }
 function renderEvents() {
-  const r = App.res, T = r.totals, f = App.evFilter;
+  const r = App.res, T = r.totals, f = App.evFilter, bal = r.reserve - r.outstanding;
   const evs = r.events.filter(e => e.key <= App.today && (f === 'all' || e.type === f)).slice().reverse();
   const chip = (v, l) => `<button type="button" class="chip${f === v ? ' on' : ''}" data-evf="${v}">${l}</button>`;
   const rows = evs.map(e => {
@@ -1013,10 +1047,11 @@ function renderEvents() {
   $('#eventsBody').innerHTML = `
     <div class="sheet-h"><h2>العجز والفائض</h2><button class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
     <div class="ev-sum">
-      <div class="fd-c ${r.outstanding > 0 ? 'def' : 'zero'}"><span>العجز المتبقي</span><b>${money(r.outstanding)}</b><small>إجمالي العجز ${fm(T.deficit)} في ${daysWord(T.deficitCount)}</small></div>
-      <div class="fd-c ${r.reserve > 0 ? 'res' : 'zero'}"><span>رصيد الطوارئ</span><b>${money(r.reserve)}</b><small>إجمالي الفائض ${fm(T.surplus)} في ${daysWord(T.surplusCount)}</small></div>
+      <div class="fd-c"><span>كل العجز</span><b class="bad">${money(T.deficit)}</b><small>في ${daysWord(T.deficitCount)}</small></div>
+      <div class="fd-c"><span>كل الفائض</span><b class="good">${money(T.surplus)}</b><small>في ${daysWord(T.surplusCount)}</small></div>
     </div>
-    <p class="hint">الفائض يقلل العجز الإجمالي بدءًا من آخر يوم مخصوم منه، فتنتهي فترة الخصم أبكر، وما يزيد يذهب للطوارئ. وأي عجز جديد يُغطّى من الطوارئ أولًا، والباقي يُوزَّع على الأيام القادمة.</p>
+    <p class="hint">الرصيد الآن: <b class="${bal > 0 ? 'good' : bal < 0 ? 'bad' : ''}"><span class="num">${fmtNum(bal, 's')}</span> ر.س</b> ${bal > 0 ? 'فائض' : bal < 0 ? 'عجز' : ''}.<br>
+    فائض كل يوم يقلل العجز بدءًا من آخر يوم مخصوم منه، فتنتهي فترة الخصم أبكر، وما يزيد يُضاف لرصيد الفائض. وأي عجز جديد يُغطّى من رصيد الفائض أولًا، والباقي يُوزَّع على الأيام القادمة.</p>
     <div class="tx-tools">${chip('all', 'الكل')}${chip('deficit', 'العجز')}${chip('surplus', 'الفائض')}</div>
     ${rows || '<div class="empty" style="padding:18px">لا توجد حالات بعد</div>'}`;
 }
@@ -1093,8 +1128,8 @@ function afterChangeFeedback(t) {
   if (!d) { toast('تم الحفظ'); return; }
   if (d.deficit > 0) {
     const rest = d.deficit - d.fromReserve;
-    const msg = rest <= 0 ? `تجاوز بـ ${fm(d.deficit)} ر.س — غطّته الطوارئ كاملًا`
-      : `تجاوز بـ ${fm(d.deficit)} ر.س${d.fromReserve ? ` — غطّت الطوارئ ${fm(d.fromReserve)}` : ''} — ${esc(planText(d))}`;
+    const msg = rest <= 0 ? `تجاوز بـ ${fm(d.deficit)} ر.س — غطّاه رصيد الفائض كاملًا`
+      : `تجاوز بـ ${fm(d.deficit)} ر.س${d.fromReserve ? ` — غطّى رصيد الفائض ${fm(d.fromReserve)}` : ''} — ${esc(planText(d))}`;
     toast(msg, rest > 0 ? { label: 'تغيير', fn: () => openPlan(d.key) } : null);
     if (App.view === 'daily') scrollToKey(d.key);
   } else if (d.status === 'warn') toast(`باقي ${fm(d.available - d.spent)} ر.س لهذا اليوم`);
@@ -1118,7 +1153,7 @@ function renderDaySheet() {
   if (d.deficit > 0) {
     const chips = d.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c - a.covered)}</b></span>`).join('');
     defBox = `<div class="box bad"><div class="kv"><span>عجز هذا اليوم</span><b>${money(d.deficit)}</b></div>
-      ${d.fromReserve ? `<div class="kv"><span>غطّته الطوارئ</span><b class="good">${money(d.fromReserve)}</b></div>` : ''}
+      ${d.fromReserve ? `<div class="kv"><span>غطّاه رصيد الفائض</span><b class="good">${money(d.fromReserve)}</b></div>` : ''}
       ${d.recovered ? `<div class="kv"><span>غطّاه فائض أيام لاحقة</span><b class="good">${money(d.recovered)}</b></div>` : ''}
       ${d.deficit > d.fromReserve ? `<p class="hint" style="margin:6px 0">${esc(planText(d))}</p>
       ${chips ? `<div class="allocs">${chips}</div>` : ''}
@@ -1127,7 +1162,7 @@ function renderDaySheet() {
     const chips = d.covers.map(c => `<span class="alloc">${dayName(c.key)} <span class="num">${shortD(c.key)}</span>: <b class="num good">+${fm(c.c)}</b></span>`).join('');
     defBox = `<div class="box"><div class="kv"><span>فائض هذا اليوم</span><b class="good">${money(d.surplus)}</b></div>
       ${chips ? `<p class="hint" style="margin:6px 0">ألغى خصومات من هذه الأيام:</p><div class="allocs">${chips}</div>` : ''}
-      ${d.toReserve ? `<div class="kv"><span>أُضيف للطوارئ</span><b class="good">${money(d.toReserve)}</b></div>` : ''}</div>`;
+      ${d.toReserve ? `<div class="kv"><span>أُضيف لرصيد الفائض</span><b class="good">${money(d.toReserve)}</b></div>` : ''}</div>`;
   }
   $('#dayBody').innerHTML = `
     <div class="grab"></div>
@@ -1178,7 +1213,7 @@ function renderPlanSheet() {
   cal += '</div>';
   const chips = pd && pd.allocs.length ? pd.allocs.map(a => `<span class="alloc${a.ext ? ' ext' : ''}">${dayName(a.key)} <span class="num">${shortD(a.key)}</span>: <b class="num">−${fm(a.c - (a.covered || 0))}</b></span>`).join('') : '';
   let pnote = '';
-  if (pd && pd.fromReserve) pnote += `يُغطّى ${fm(pd.fromReserve)} ر.س من رصيد الطوارئ، والباقي ${fm(pd.deficit - pd.fromReserve)} ر.س يُوزَّع. `;
+  if (pd && pd.fromReserve) pnote += `يُغطّى ${fm(pd.fromReserve)} ر.س من رصيد الفائض، والباقي ${fm(pd.deficit - pd.fromReserve)} ر.س يُوزَّع. `;
   if (pd && pd.waived) pnote += 'لن يُخصم شيء من الأيام القادمة.';
   else if (pd) {
     if (pd.extended) pnote += `امتد الخصم لأيام إضافية حتى لا ينزل أي يوم عن ${fm(App.res.floor)} ر.س. `;
@@ -1307,7 +1342,7 @@ function submitOnboard(e) {
   const s = App.state.settings, start = $('#obStart').value;
   const reserve = parseAmount($('#obReserve').value || '0', { allowZero: true });
   if (!D.valid(start)) { $('#obErr').textContent = 'اختر تاريخ بدء صحيحًا'; return; }
-  if (isNaN(reserve)) { $('#obErr').textContent = 'تحقق من مبلغ الطوارئ'; return; }
+  if (isNaN(reserve)) { $('#obErr').textContent = 'تحقق من مبلغ الفائض'; return; }
   s.startDate = start;
   s.openingReserve = reserve;
   App.firstRun = false; save(); $('#onboardSheet').close(); renderAll(); setView('daily');
