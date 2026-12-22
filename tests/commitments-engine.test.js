@@ -405,3 +405,108 @@ test('wallet: opening balances and pre-existing savings do not count as this mon
   // flag survives export/import
   assert.equal(E.normalizeState(plain(st), TODAY).wallet.transactions[0].opening, true);
 });
+
+/* ------------------------------------------------------------- one-time */
+const once = (o = {}) => Object.assign({ name: 'رسوم رخصة', category: 'gov', amount: 1200, oneTime: true, cycle: 12, saved: 0, priority: 'essential', nextDue: '2027-03-15' }, o);
+
+test('one-time: always uses the due-date method and is not a yearly cost', () => {
+  const st = stateWith([once({ method: 'fixed', saved: 300 })], { defaultMethod: 'fixed' });
+  const it = st.items[0];
+  assert.equal(it.cycle, 1);
+  const c = calc(st);
+  assert.equal(c.method, 'due');
+  assert.equal(c.monthsLeft, 4);                 // Dec, Jan, Feb, Mar
+  assert.equal(c.monthly, 225);                  // (1200 − 300) / 4
+  assert.equal(c.fixedMonthly, 225);
+  assert.equal(c.annual, 0);
+  assert.equal(E.itemCycleLabel(it), 'مرة واحدة');
+  const t = E.summarize(st, TODAY).totals;
+  assert.deepEqual(plain([t.monthly, t.annual]), [225, 0]);
+});
+
+test('one-time: within a month the whole remainder is immediate', () => {
+  const st = stateWith([once({ nextDue: '2026-12-20', saved: 200 })]);
+  const c = calc(st);
+  assert.equal(c.immediate, true);
+  assert.equal(c.monthly, 1000);
+});
+
+test('one-time: paying it moves it to done (no next cycle) and out of totals; undo restores it', () => {
+  const st = stateWith([once({ saved: 1200 }), annual({ nextDue: '2027-12-01' })]);
+  const it = st.items[0];
+  const pay = E.markPaid(st, it.id, {}, '2027-03-10');
+  assert.equal(it.status, 'done');
+  assert.equal(it.doneAt, '2027-03-10');
+  assert.equal(it.nextDue, '2027-03-15');        // not advanced
+  assert.equal(it.saved, 0);
+  const c = calc(st);
+  assert.deepEqual(plain([c.status, c.monthly, c.remaining, c.overdue]), ['done', 0, 0, false]);
+  const sum = E.summarize(st, TODAY);
+  assert.equal(sum.totals.doneCount, 1);
+  assert.equal(sum.totals.activeCount, 1);
+  assert.equal(sum.totals.pausedCount, 0);
+  assert.ok(!sum.attention.some(r => r.item.id === it.id));
+  // hidden from the list unless asked
+  assert.equal(E.filterRows(sum.rows, {}).length, 1);
+  assert.equal(E.filterRows(sum.rows, { showDone: true }).length, 2);
+  assert.equal(E.filterRows(sum.rows, { cycle: 'once', showDone: true }).length, 1);
+  assert.equal(E.filterRows(sum.rows, { cycle: '12' }).length, 1);
+  // pause/resume cannot reopen it
+  E.setStatus(st, it.id, 'active');
+  assert.equal(it.status, 'done');
+  // survives export/import
+  const back = E.normalizeState(plain(st), TODAY).items[0];
+  assert.deepEqual(plain([back.oneTime, back.status, back.doneAt]), [true, 'done', '2027-03-10']);
+  // deleting the payment undoes it
+  assert.equal(E.deletePayment(st, it.id, pay.id).reverted, true);
+  assert.deepEqual(plain([it.status, it.saved, it.doneAt, it.nextDue]), ['active', 1200, null, '2027-03-15']);
+});
+
+test('one-time: appears once in the 12-month plan and does not raise the monthly average', () => {
+  const st = stateWith([once(), annual({ amount: 1200, nextDue: '2027-06-01' })]);
+  const s = E.schedule(st, TODAY);
+  const hits = s.months.filter(m => m.items.some(x => x.name === 'رسوم رخصة'));
+  assert.deepEqual(plain(hits.map(m => m.key)), ['2027-03']);
+  assert.equal(s.avg, 100);                      // only the annual 1200 / 12
+  // overdue one-time: shows in the current month only
+  const st2 = stateWith([once({ nextDue: '2026-11-01' })]);
+  const s2 = E.schedule(st2, TODAY);
+  assert.equal(s2.months.reduce((n, m) => n + m.items.length, 0), 1);
+  assert.equal(s2.months[0].items[0].overdue, true);
+});
+
+test('one-time: switching it to a recurring cycle reactivates a done item', () => {
+  const st = stateWith([once({ saved: 1200 })]);
+  const it = st.items[0];
+  E.markPaid(st, it.id, {}, TODAY);
+  E.updateItem(st, it.id, { oneTime: false, cycle: 12 }, TODAY);
+  assert.deepEqual(plain([it.oneTime, it.status, it.cycle]), [false, 'active', 12]);
+});
+
+/* ------------------------------------------------------------- skip cycle */
+test('skip cycle: moves the due date one cycle, keeps savings and the account untouched', () => {
+  const st = E.createState();
+  E.addTx(st, { type: 'deposit', amount: 500 }, TODAY);
+  const it = E.addItem(st, annual({ name: 'بث', amount: 50, cycle: 1, saved: 30, nextDue: '2026-12-05', priority: 'optional' }), TODAY);
+  const before = plain(E.walletBalance(st));
+  const pay = E.skipCycle(st, it.id, TODAY);
+  assert.equal(it.nextDue, '2027-01-05');
+  assert.equal(it.saved, 30);
+  assert.deepEqual(plain(E.walletBalance(st)), before);
+  assert.deepEqual(plain([pay.skipped, pay.amount, pay.deducted, pay.fromWallet, pay.dueDate]), [true, 0, 0, false, '2026-12-05']);
+  // a skip is not a paid amount; editing its amount is ignored
+  E.editPayment(st, it.id, pay.id, { amount: 99 });
+  assert.equal(pay.amount, 0);
+  // survives export/import
+  assert.equal(E.normalizeState(plain(st), TODAY).items[0].payments[0].skipped, true);
+  // deleting it undoes the skip
+  assert.equal(E.deletePayment(st, it.id, pay.id).reverted, true);
+  assert.deepEqual(plain([it.nextDue, it.saved, it.payments.length]), ['2026-12-05', 30, 0]);
+});
+
+test('skip cycle: not allowed for one-time or paused commitments', () => {
+  const st = stateWith([once(), annual()]);
+  assert.throws(() => E.skipCycle(st, st.items[0].id, TODAY));
+  E.setStatus(st, st.items[1].id, 'paused');
+  assert.throws(() => E.skipCycle(st, st.items[1].id, TODAY));
+});

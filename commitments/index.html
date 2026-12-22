@@ -137,6 +137,7 @@ h1,h2,h3{margin:0; font-weight:700; line-height:1.35}
 .st-warn{border-inline-start-color:var(--warn)}
 .st-danger{border-inline-start-color:var(--bad)}
 .st-paused{border-inline-start-color:var(--faint); opacity:.72}
+.st-done{border-inline-start-color:var(--ok); opacity:.72}
 
 .pill{display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; white-space:nowrap; line-height:1.6}
 .pill.ok{background:var(--ok-soft); color:var(--ok)}
@@ -459,6 +460,7 @@ const CommitEngine = (() => {
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   function cycleLabel(c) { return CYCLES[c] || `كل ${c} ${c <= 10 ? 'أشهر' : 'شهرًا'}`; }
+  function itemCycleLabel(it) { return it.oneTime ? 'مرة واحدة' : cycleLabel(it.cycle); }
 
   /* ---------- normalisation (also used for import) ---------- */
   function normalizeItem(raw, today) {
@@ -469,14 +471,17 @@ const CommitEngine = (() => {
       name: String(raw.name || '').trim() || 'بدون اسم',
       category: CATEGORIES[raw.category] ? raw.category : 'other',
       amount: round2(Math.max(0, +raw.amount || 0)),
-      cycle: clampInt(raw.cycle, 1, 120, 12),
+      cycle: raw.oneTime ? 1 : clampInt(raw.cycle, 1, 120, 12),
       nextDue,
       dueDay: clampInt(raw.dueDay, 1, 31, D.parse(nextDue).d),
       saved: round2(Math.max(0, +raw.saved || 0)),
       priority: raw.priority === 'optional' ? 'optional' : 'essential',
       method: raw.method === 'fixed' || raw.method === 'due' ? raw.method : null,
       note: String(raw.note || ''),
-      status: raw.status === 'paused' ? 'paused' : 'active',
+      oneTime: !!raw.oneTime,
+      // 'done' exists only for one-time commitments that have been paid
+      status: raw.status === 'paused' ? 'paused' : (raw.status === 'done' && raw.oneTime ? 'done' : 'active'),
+      doneAt: raw.oneTime && raw.status === 'done' && D.valid(raw.doneAt) ? raw.doneAt : null,
       createdAt: D.valid(raw.createdAt) ? raw.createdAt : null,
       priceHistory: (Array.isArray(raw.priceHistory) ? raw.priceHistory : [])
         .filter(h => h && D.valid(h.date) && +h.from >= 0 && +h.to >= 0)
@@ -489,6 +494,7 @@ const CommitEngine = (() => {
           dueDate: D.valid(p.dueDate) ? p.dueDate : p.date,
           deducted: round2(Math.max(0, +p.deducted || 0)),
           fromWallet: !!p.fromWallet,
+          ...(p.skipped ? { skipped: true } : {}),
           ...(p.adopted && +p.adopted.from >= 0 ? { adopted: { from: round2(p.adopted.from), to: round2(p.adopted.to) } } : {}),
         })),
     };
@@ -541,23 +547,26 @@ const CommitEngine = (() => {
 
   function computeItem(item, settings, today) {
     settings = settings || DEFAULT_SETTINGS;
-    const method = methodOf(item, settings);
+    // one-time commitments always use the due-date method (a "cycle" means nothing for them)
+    const method = item.oneTime ? 'due' : methodOf(item, settings);
     const amount = item.amount, saved = item.saved;
-    const remaining = Math.max(0, round2(amount - saved));
+    const done = item.status === 'done';                 // one-time commitment already paid
+    const remaining = done ? 0 : Math.max(0, round2(amount - saved));
     const daysLeft = D.diff(today, item.nextDue);
-    const overdue = daysLeft < 0;
+    const overdue = !done && daysLeft < 0;
     const ready = remaining <= 0;
     const mLeft = monthsLeft(today, item.nextDue);
     const immediate = !ready && mLeft <= 1;              // due in under a month (or past)
-    const fixedMonthly = ready ? 0 : ceil2(amount / item.cycle);
     const dueMonthly = ready ? 0 : (mLeft <= 1 ? remaining : ceil2(remaining / mLeft));
+    const fixedMonthly = ready ? 0 : item.oneTime ? dueMonthly : ceil2(amount / item.cycle);
     const paused = item.status === 'paused';
-    const monthly = paused ? 0 : (method === 'fixed' ? fixedMonthly : dueMonthly);
+    const monthly = paused || done ? 0 : (method === 'fixed' ? fixedMonthly : dueMonthly);
     // fixed pace that will not reach the target before the due date
     const behind = !ready && method === 'fixed' && dueMonthly > fixedMonthly + 0.009;
 
     let status;
-    if (paused) status = 'paused';
+    if (done) status = 'done';
+    else if (paused) status = 'paused';
     else if (overdue) status = 'danger';
     else if (ready) status = 'ready';
     else if (daysLeft <= settings.urgentDays) status = 'danger';
@@ -568,7 +577,7 @@ const CommitEngine = (() => {
       method, monthly, fixedMonthly, dueMonthly, remaining, daysLeft, monthsLeft: mLeft,
       overdue, ready, immediate, dueNow: immediate ? remaining : 0, behind, status,
       progress: amount > 0 ? Math.min(1, saved / amount) : 1,
-      annual: round2(amount * 12 / item.cycle),
+      annual: item.oneTime ? 0 : round2(amount * 12 / item.cycle),  // one-time is not a yearly cost
     };
   }
 
@@ -588,7 +597,13 @@ const CommitEngine = (() => {
     };
   }
 
-  function pauseSavings(item) {
+  // What pausing saves. A one-time item saves its current monthly requirement,
+  // and "yearly" is what is still left to save for it (it happens only once).
+  function pauseSavings(item, settings, today) {
+    if (item.oneTime) {
+      const c = computeItem(Object.assign({}, item, { status: 'active' }), settings, today || D.today());
+      return { monthly: c.dueMonthly, yearly: c.remaining, once: true };
+    }
     return { monthly: round2(item.amount / item.cycle), yearly: round2(item.amount * 12 / item.cycle) };
   }
 
@@ -612,9 +627,10 @@ const CommitEngine = (() => {
       savedProgress: target > 0 ? savedCapped / target : 1,
       dueNow: sum(active, r => r.c.dueNow),
       activeCount: active.length,
-      pausedCount: rows.length - active.length,
+      pausedCount: rows.filter(r => r.item.status === 'paused').length,
+      doneCount: rows.filter(r => r.item.status === 'done').length,
       // what pausing every active optional item would save
-      optionalSavings: { monthly: sum(opt, r => pauseSavings(r.item).monthly), yearly: sum(opt, r => pauseSavings(r.item).yearly) },
+      optionalSavings: { monthly: sum(opt, r => pauseSavings(r.item, s, today).monthly), yearly: sum(opt, r => pauseSavings(r.item, s, today).yearly) },
     };
     const attention = active.filter(r => r.c.status === 'warn' || r.c.status === 'danger')
       .sort((a, b) => a.c.daysLeft - b.c.daysLeft);
@@ -639,15 +655,18 @@ const CommitEngine = (() => {
       let d = it.nextDue;
       if (d < start) {
         list[0].items.push({ id: it.id, name: it.name, amount: it.amount, date: d, overdue: true, priority: it.priority });
+        if (it.oneTime) continue;
         let guard = 0;
         while (d < start && guard++ < 1000) d = D.addMonths(d, it.cycle, it.dueDay);
       }
       while (d < end) {
-        list[D.monthIndex(d) - base].items.push({ id: it.id, name: it.name, amount: it.amount, date: d, overdue: false, priority: it.priority });
+        list[D.monthIndex(d) - base].items.push({ id: it.id, name: it.name, amount: it.amount, date: d, overdue: false, priority: it.priority, oneTime: it.oneTime });
+        if (it.oneTime) break;            // appears once, in its own month
         d = D.addMonths(d, it.cycle, it.dueDay);
       }
     }
-    const avg = round2(sum(active, it => it.amount * 12 / it.cycle) / 12);
+    // the monthly average is the recurring yearly cost ÷ 12 (one-time items are not recurring)
+    const avg = round2(sum(active.filter(it => !it.oneTime), it => it.amount * 12 / it.cycle) / 12);
     const threshold = round2(avg * (1 + state.settings.heavyPct / 100));
     let max = 0;
     for (const m of list) {
@@ -661,7 +680,7 @@ const CommitEngine = (() => {
 
   /* ---------- sorting & filtering ---------- */
   function sortRows(rows, mode) {
-    const paused = r => r.item.status === 'paused' ? 1 : 0;
+    const paused = r => ({ paused: 1, done: 2 }[r.item.status] || 0);   // active first, then paused, then done
     const byDue = (a, b) => paused(a) - paused(b) || a.c.daysLeft - b.c.daysLeft || b.item.amount - a.item.amount;
     const cmp = {
       due: byDue,
@@ -675,9 +694,10 @@ const CommitEngine = (() => {
     f = f || {};
     return rows.filter(r =>
       (!f.category || r.item.category === f.category) &&
-      (!f.cycle || (f.cycle === 'custom' ? !CYCLES[r.item.cycle] : r.item.cycle === +f.cycle)) &&
+      (!f.cycle || (f.cycle === 'once' ? r.item.oneTime
+        : !r.item.oneTime && (f.cycle === 'custom' ? !CYCLES[r.item.cycle] : r.item.cycle === +f.cycle))) &&
       (!f.priority || r.item.priority === f.priority) &&
-      (f.showPaused || r.item.status === 'active'));
+      (r.item.status === 'active' || (r.item.status === 'paused' && f.showPaused) || (r.item.status === 'done' && f.showDone)));
   }
 
   /* ---------- mutations (modify state in place) ---------- */
@@ -737,6 +757,19 @@ const CommitEngine = (() => {
       pay.adopted = { from: expected, to: paid };
     }
     it.payments.push(pay);
+    if (it.oneTime) { it.status = 'done'; it.doneAt = date; }   // one-time: finished, no next cycle
+    else it.nextDue = D.addMonths(it.nextDue, it.cycle, it.dueDay);
+    return pay;
+  }
+
+  // Skip one cycle: move the due date forward without paying. Saved money stays
+  // put. Recorded in the payment log (amount 0) so deleting it undoes the skip.
+  function skipCycle(state, id, today) {
+    const it = find(state, id);
+    if (it.oneTime) throw new Error('لا يمكن تخطّي التزام لمرة واحدة');
+    if (it.status !== 'active') throw new Error('الالتزام غير نشط');
+    const pay = { id: uid(), date: today, amount: 0, expected: it.amount, dueDate: it.nextDue, deducted: 0, fromWallet: false, skipped: true };
+    it.payments.push(pay);
     it.nextDue = D.addMonths(it.nextDue, it.cycle, it.dueDay);
     return pay;
   }
@@ -747,7 +780,7 @@ const CommitEngine = (() => {
     const p = it.payments.find(x => x.id === payId);
     if (!p) throw new Error('السجل غير موجود');
     if (patch.date && D.valid(patch.date)) p.date = patch.date;
-    if (patch.amount != null && patch.amount !== '') {
+    if (patch.amount != null && patch.amount !== '' && !p.skipped) {
       const amt = round2(Math.max(0, +patch.amount));
       const pool = round2(it.saved + p.deducted);
       const newDed = round2(Math.min(pool, amt));
@@ -765,10 +798,14 @@ const CommitEngine = (() => {
     const idx = it.payments.findIndex(x => x.id === payId);
     if (idx < 0) throw new Error('السجل غير موجود');
     const p = it.payments[idx];
-    const isLatest = idx === it.payments.length - 1 && D.addMonths(p.dueDate, it.cycle, it.dueDay) === it.nextDue;
+    const last = idx === it.payments.length - 1;
+    const isLatest = it.oneTime
+      ? last && it.status === 'done' && p.dueDate === it.nextDue
+      : last && D.addMonths(p.dueDate, it.cycle, it.dueDay) === it.nextDue;
     if (isLatest) {
       it.saved = round2(it.saved + p.deducted);
       it.nextDue = p.dueDate;
+      if (it.oneTime) { it.status = 'active'; it.doneAt = null; }
       if (p.adopted && it.amount === p.adopted.to) {
         it.amount = p.adopted.from;
         const hi = it.priceHistory.map((h, i) => [h, i]).reverse().find(([h]) => h.from === p.adopted.from && h.to === p.adopted.to);
@@ -878,8 +915,8 @@ const CommitEngine = (() => {
     const nextMonth = { key: nm.key, start: nm.start, total: nm.total, count: nm.items.length, uncovered, cover: uncovered > 0 ? Math.min(1, free / uncovered) : 1 };
     // commitments the surplus can fully close now (periodic ones first, then smallest)
     const closable = sum0.rows.filter(r => r.item.status === 'active' && !r.c.ready && r.c.remaining > 0 && r.c.remaining <= free)
-      .sort((a, b) => (b.item.cycle > 1) - (a.item.cycle > 1) || a.c.remaining - b.c.remaining)
-      .map(r => ({ id: r.item.id, name: r.item.name, remaining: r.c.remaining, cycle: r.item.cycle, nextDue: r.item.nextDue, monthly: r.c.monthly }));
+      .sort((a, b) => (b.item.oneTime || b.item.cycle > 1) - (a.item.oneTime || a.item.cycle > 1) || a.c.remaining - b.c.remaining)
+      .map(r => ({ id: r.item.id, name: r.item.name, remaining: r.c.remaining, cycle: r.item.cycle, oneTime: r.item.oneTime, nextDue: r.item.nextDue, monthly: r.c.monthly }));
     const monthStart = D.monthStart(today);
     const injectedThisMonth = sum(state.wallet.transactions.filter(t => t.type === 'deposit' && !t.opening && t.date >= monthStart && t.date <= today), t => t.amount);
     const monthlyNeed = sum0.totals.monthly;
@@ -889,7 +926,12 @@ const CommitEngine = (() => {
     });
   }
 
-  function setStatus(state, id, status) { const it = find(state, id); it.status = status === 'paused' ? 'paused' : 'active'; return it; }
+  function setStatus(state, id, status) {
+    const it = find(state, id);
+    if (it.status === 'done') return it;          // a finished one-time item stays finished
+    it.status = status === 'paused' ? 'paused' : 'active';
+    return it;
+  }
   // Deleting a commitment frees its savings into the surplus; payments it made
   // from the account stay in the ledger as withdrawals so the balance is unchanged.
   function removeItem(state, id) {
@@ -936,7 +978,7 @@ const CommitEngine = (() => {
   }
 
   return {
-    D, CATEGORIES, CYCLES, DEFAULT_SETTINGS, round2, ceil2, cycleLabel,
+    D, CATEGORIES, CYCLES, DEFAULT_SETTINGS, round2, ceil2, cycleLabel, itemCycleLabel, skipCycle,
     normalizeItem, normalizeSettings, normalizeState, createState, demoState,
     monthsLeft, methodOf, computeItem, priceChange, pauseSavings, summarize, schedule,
     sortRows, filterRows, addItem, updateItem, markPaid, editPayment, deletePayment, setStatus, removeItem,
@@ -959,7 +1001,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 /* ---------------- state & storage ---------------- */
 let state, today = D.today();
-const ui = { view: 'home', sort: 'due', category: '', cycle: '', optionalOnly: false, showPaused: false, openId: null };
+const ui = { view: 'home', sort: 'due', category: '', cycle: '', optionalOnly: false, showPaused: false, showDone: false, openId: null };
 
 function load() {
   try {
@@ -975,7 +1017,7 @@ function save() {
   catch (e) { toast('تعذّر الحفظ على هذا الجهاز — صدّر نسخة احتياطية'); }
 }
 try { const v = localStorage.getItem(STORE_KEY + ':ui'); if (v) Object.assign(ui, JSON.parse(v), { openId: null }); } catch (e) {}
-function saveUi() { try { localStorage.setItem(STORE_KEY + ':ui', JSON.stringify({ view: ui.view, sort: ui.sort, category: ui.category, cycle: ui.cycle, optionalOnly: ui.optionalOnly, showPaused: ui.showPaused })); } catch (e) {} }
+function saveUi() { try { localStorage.setItem(STORE_KEY + ':ui', JSON.stringify({ view: ui.view, sort: ui.sort, category: ui.category, cycle: ui.cycle, optionalOnly: ui.optionalOnly, showPaused: ui.showPaused, showDone: ui.showDone })); } catch (e) {} }
 
 /* ---------------- formatting ---------------- */
 const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -1026,6 +1068,7 @@ const STATUS = {
   danger: { cls: 'bad', txt: 'قريب والمدّخر ناقص' },
   overdue: { cls: 'bad', txt: 'فات الموعد' },
   paused: { cls: 'muted', txt: 'موقوف' },
+  done: { cls: 'ok', txt: 'مُنجز ✓' },
 };
 function statusPill(c) {
   const s = c.overdue && c.status === 'danger' ? STATUS.overdue : STATUS[c.status];
@@ -1094,7 +1137,7 @@ function renderHome(sum) {
   })).join('');
   const ups = sum.topIncreases.slice(0, 5).map(r => miniRow(r, {
     meta: `${esc(moneyTxt(r.price.from))} ← ${esc(moneyTxt(r.price.to))}${r.item.status === 'paused' ? ' · موقوف' : ''}`,
-    amount: `<span class="up">▲ <bdi dir="ltr">+${nf2.format(r.price.pct)}%</bdi></span><small class="muted"><bdi dir="ltr">+${fmt(r.price.diff * 12 / r.item.cycle)}</bdi> ر.س سنويًا</small>`,
+    amount: `<span class="up">▲ <bdi dir="ltr">+${nf2.format(r.price.pct)}%</bdi></span>${r.item.oneTime ? '' : `<small class="muted"><bdi dir="ltr">+${fmt(r.price.diff * 12 / r.item.cycle)}</bdi> ر.س سنويًا</small>`}`,
   })).join('');
 
   $('#v-home').innerHTML = `
@@ -1193,7 +1236,7 @@ function renderWallet() {
   const surRow = w.balance > 0 ? `<div class="share sur"><div class="top"><span><span class="dot" style="background:var(--ok)"></span>الفائض (غير مخصّص)</span><span><b>${esc(moneyTxt(w.surplus))}</b> · <bdi dir="ltr">${nf2.format(w.surplusPct)}%</bdi></span></div>
       <div class="bar"><i style="width:${w.surplusPct}%"></i></div></div>` : '';
   const closable = w.closable.slice(0, 6).map(c => `<li><div class="t"><div><b>${esc(c.name)}</b></div>
-      <div class="s">متبقٍ ${esc(moneyTxt(c.remaining))} · ${E.cycleLabel(c.cycle)} · <bdi>${dateG(c.nextDue, true)}</bdi></div></div>
+      <div class="s">متبقٍ ${esc(moneyTxt(c.remaining))} · ${E.itemCycleLabel(c)} · <bdi>${dateG(c.nextDue, true)}</bdi></div></div>
       <button class="btn-s opt" data-act="close-item" data-id="${esc(c.id)}">أقفل</button></li>`).join('');
   // ledger: injections, withdrawals and payments made from the account
   const ledger = [
@@ -1314,39 +1357,41 @@ function openTx(type, txId) {
 function itemCard(r) {
   const { item: it, c, price } = r;
   const opt = it.priority === 'optional';
-  const sav = E.pauseSavings(it);
+  const sav = E.pauseSavings(it, state.settings, today);
   const pct = Math.round(c.progress * 100);
-  const sub = c.status === 'paused' ? 'موقوف مؤقتًا'
+  const sub = c.status === 'done' ? `سُدّد ${it.doneAt ? dateG(it.doneAt, true) : ''}`
+    : c.status === 'paused' ? 'موقوف مؤقتًا'
     : c.ready ? 'المدّخر مكتمل'
     : c.overdue ? `مطلوب فورًا (متأخر) ${moneyTxt(c.dueNow)}`
-    : c.immediate && it.cycle > 1 ? `مطلوب فوري ${moneyTxt(c.dueNow)}`
+    : c.immediate && (it.cycle > 1 || it.oneTime) ? `مطلوب فوري ${moneyTxt(c.dueNow)}`
     : `المطلوب شهريًا · ${methodName(c.method)}`;
   return `<article class="item st-${c.status}" data-open="${esc(it.id)}" tabindex="0" aria-label="${esc(it.name)}">
     <div class="r1"><span class="name">${esc(it.name)}</span><span class="tag">${E.CATEGORIES[it.category]}</span>${opt ? '<span class="pill opt">اختياري</span>' : ''}</div>
     <div class="r2">
-      <div><div class="need ${c.monthly === 0 && c.status !== 'paused' ? 'zero' : ''}">${c.status === 'paused' ? '—' : tw('c-' + it.id, c.monthly)}</div>
+      <div><div class="need ${c.monthly === 0 && c.status !== 'paused' && c.status !== 'done' ? 'zero' : ''}">${c.status === 'paused' || c.status === 'done' ? '—' : tw('c-' + it.id, c.monthly)}</div>
         <div class="lbl">${esc(sub)}</div></div>
-      <div class="meta"><b>${money(it.amount)}</b> · ${E.cycleLabel(it.cycle)}<br><bdi>${dateG(it.nextDue, true)}</bdi> · ${whenText(c.daysLeft)}</div>
+      <div class="meta"><b>${money(it.amount)}</b> · ${E.itemCycleLabel(it)}<br><bdi>${dateG(it.nextDue, true)}</bdi>${c.status === 'done' ? '' : ` · ${whenText(c.daysLeft)}`}</div>
     </div>
     <div class="bar" role="progressbar" aria-label="نسبة الادخار" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-    <div class="r3"><span>مدّخر ${esc(moneyTxt(it.saved))} من ${esc(moneyTxt(it.amount))} (${pct}%)</span></div>
+    ${c.status === 'done' ? '' : `<div class="r3"><span>مدّخر ${esc(moneyTxt(it.saved))} من ${esc(moneyTxt(it.amount))} (${pct}%)</span></div>`}
     ${statusPill(c) || price || c.behind ? `<div class="badges">${statusPill(c)}${priceBadge(price)}${c.behind ? '<span class="pill warn">الوتيرة الثابتة لا تكفي</span>' : ''}</div>` : ''}
     ${opt && ui.optionalOnly ? `<div class="inline-act">${it.status === 'active'
       ? `<button class="btn-s opt" data-act="pause" data-id="${esc(it.id)}">إيقاف مؤقت · يوفّر ${esc(moneyTxt(sav.monthly))}/شهر</button>`
-      : `<button class="btn-s" data-act="resume" data-id="${esc(it.id)}">استئناف</button>`}</div>` : ''}
+      : it.status === 'done' ? '' : `<button class="btn-s" data-act="resume" data-id="${esc(it.id)}">استئناف</button>`}</div>` : ''}
   </article>`;
 }
 
 function renderList(sum) {
-  const f = { category: ui.category, cycle: ui.cycle, priority: ui.optionalOnly ? 'optional' : '', showPaused: ui.showPaused || ui.optionalOnly };
+  const f = { category: ui.category, cycle: ui.cycle, priority: ui.optionalOnly ? 'optional' : '', showPaused: ui.showPaused || ui.optionalOnly, showDone: ui.showDone };
   const rows = E.sortRows(E.filterRows(sum.rows, f), ui.sort);
   const seg = (k, l) => `<button data-sort="${k}" aria-pressed="${ui.sort === k}">${l}</button>`;
   const catOpts = Object.entries(E.CATEGORIES).map(([k, v]) => `<option value="${k}" ${ui.category === k ? 'selected' : ''}>${v}</option>`).join('');
   const cycOpts = Object.entries(E.CYCLES).map(([k, v]) => `<option value="${k}" ${ui.cycle === k ? 'selected' : ''}>${v}</option>`).join('')
-    + `<option value="custom" ${ui.cycle === 'custom' ? 'selected' : ''}>مخصص</option>`;
+    + `<option value="custom" ${ui.cycle === 'custom' ? 'selected' : ''}>مخصص</option>`
+    + `<option value="once" ${ui.cycle === 'once' ? 'selected' : ''}>مرة واحدة</option>`;
   const os = sum.totals.optionalSavings;
   const pausedOpt = sum.rows.filter(r => r.item.priority === 'optional' && r.item.status === 'paused');
-  const pausedSave = pausedOpt.reduce((s, r) => s + E.pauseSavings(r.item).monthly, 0);
+  const pausedSave = pausedOpt.reduce((s, r) => s + E.pauseSavings(r.item, state.settings, today).monthly, 0);
   const banner = ui.optionalOnly ? `<div class="banner">
       <span>إيقاف كل الاختياري النشط يوفّر <b>${esc(moneyTxt(os.monthly))}</b> شهريًا و<b>${esc(moneyTxt(os.yearly, true))}</b> سنويًا</span>
       ${pausedOpt.length ? `<span>· الموقوف الآن يوفّر لك <b>${esc(moneyTxt(pausedSave))}</b> شهريًا</span>` : ''}
@@ -1362,6 +1407,7 @@ function renderList(sum) {
       <div class="chips">
         <button class="chip" data-toggle="optionalOnly" aria-pressed="${ui.optionalOnly}">الاختياري فقط</button>
         <button class="chip acc" data-toggle="showPaused" aria-pressed="${ui.showPaused}">إظهار الموقوف${sum.totals.pausedCount ? ` (${sum.totals.pausedCount})` : ''}</button>
+        ${sum.totals.doneCount ? `<button class="chip acc" data-toggle="showDone" aria-pressed="${ui.showDone}">إظهار المنجزة (${sum.totals.doneCount})</button>` : ''}
       </div>
     </div>
     ${banner}
@@ -1492,21 +1538,22 @@ function confirmBox({ title, body, ok = 'تأكيد', danger = false }) {
 function openForm(id) {
   const it = id ? state.items.find(x => x.id === id) : null;
   const v = it || { name: '', category: 'other', amount: '', cycle: 12, nextDue: D.addMonths(today, 1), saved: 0, priority: 'essential', method: null, note: '', status: 'active' };
-  const isStd = !!E.CYCLES[v.cycle];
+  const once = !!v.oneTime;
+  const isStd = once || !!E.CYCLES[v.cycle];
   const dlg = $('#dlg-form');
   const catOpts = Object.entries(E.CATEGORIES).map(([k, l]) => `<option value="${k}" ${v.category === k ? 'selected' : ''}>${l}</option>`).join('');
-  const cycOpts = Object.entries(E.CYCLES).map(([k, l]) => `<option value="${k}" ${isStd && +k === v.cycle ? 'selected' : ''}>${l}</option>`).join('');
+  const cycOpts = Object.entries(E.CYCLES).map(([k, l]) => `<option value="${k}" ${!once && isStd && +k === v.cycle ? 'selected' : ''}>${l}</option>`).join('');
   dlg.innerHTML = `<form class="sheet" novalidate>
     <div class="sheet-h"><h3 id="form-title">${it ? 'تعديل الالتزام' : 'التزام جديد'}</h3><button type="button" class="x" data-close aria-label="إغلاق">${ICON.close}</button></div>
     <div class="sheet-b">
       <div class="field"><label for="f-name">الاسم</label><input id="f-name" name="name" required autocomplete="off" value="${esc(v.name)}" placeholder="مثل: تأمين السيارة"><div class="err">اكتب اسم الالتزام</div></div>
       <div class="row2f">
         <div class="field"><label for="f-amount">المبلغ (ر.س)</label><input id="f-amount" name="amount" inputmode="decimal" dir="ltr" value="${v.amount === '' ? '' : v.amount}" placeholder="0" autocomplete="off"><div class="err">أدخل مبلغًا أكبر من صفر</div></div>
-        <div class="field"><label for="f-cycle">الدورة</label><select id="f-cycle" name="cycle">${cycOpts}<option value="custom" ${isStd ? '' : 'selected'}>عدد أشهر مخصص</option></select></div>
+        <div class="field"><label for="f-cycle">الدورة</label><select id="f-cycle" name="cycle">${cycOpts}<option value="custom" ${isStd ? '' : 'selected'}>عدد أشهر مخصص</option><option value="once" ${once ? 'selected' : ''}>مرة واحدة</option></select></div>
       </div>
       <div class="field" id="custom-wrap" ${isStd ? 'hidden' : ''}><label for="f-custom">كل كم شهر؟</label><input id="f-custom" name="custom" type="number" inputmode="numeric" min="1" max="120" dir="ltr" value="${isStd ? '' : v.cycle}" placeholder="مثلًا 4"><div class="err">بين 1 و120 شهرًا</div></div>
       <div class="row2f">
-        <div class="field"><label for="f-due">تاريخ السداد القادم</label><input id="f-due" name="nextDue" type="date" dir="ltr" value="${v.nextDue}"><div class="err">اختر تاريخًا</div></div>
+        <div class="field"><label for="f-due" id="f-due-l">${once ? 'تاريخ السداد' : 'تاريخ السداد القادم'}</label><input id="f-due" name="nextDue" type="date" dir="ltr" value="${v.nextDue}"><div class="err">اختر تاريخًا</div></div>
         <div class="field"><label for="f-cat">الفئة</label><select id="f-cat" name="category">${catOpts}</select></div>
       </div>
       <div class="field"><span class="flabel">الأولوية</span>
@@ -1514,9 +1561,9 @@ function openForm(id) {
       <details class="more" ${it ? 'open' : ''}><summary>تفاصيل إضافية</summary>
         <div class="field"><label for="f-saved">المدّخر حتى الآن (ر.س)</label><input id="f-saved" name="saved" inputmode="decimal" dir="ltr" value="${v.saved || ''}" placeholder="0" autocomplete="off">
           <div class="muted" style="font-size:12px;margin-top:4px">يُؤخذ من فائض حساب الالتزامات، وإن لم يكفِ يُسجَّل الفرق ضخًا في الحساب.</div></div>
-        <div class="field"><span class="flabel">طريقة الحساب</span>
+        <div class="field" id="meth-wrap" ${once ? 'hidden' : ''}><span class="flabel">طريقة الحساب</span>
           <div class="seg" role="group" aria-label="طريقة الحساب"><button type="button" data-meth="" aria-pressed="${!v.method}">الافتراضي (${methodName(state.settings.defaultMethod)})</button><button type="button" data-meth="due" aria-pressed="${v.method === 'due'}">حسب الموعد</button><button type="button" data-meth="fixed" aria-pressed="${v.method === 'fixed'}">ثابت</button></div></div>
-        ${it ? `<div class="field"><span class="flabel">الحالة</span><div class="seg" role="group" aria-label="الحالة"><button type="button" data-stat="active" aria-pressed="${v.status === 'active'}">نشط</button><button type="button" data-stat="paused" aria-pressed="${v.status === 'paused'}">موقوف</button></div></div>` : ''}
+        ${it && v.status !== 'done' ? `<div class="field"><span class="flabel">الحالة</span><div class="seg" role="group" aria-label="الحالة"><button type="button" data-stat="active" aria-pressed="${v.status === 'active'}">نشط</button><button type="button" data-stat="paused" aria-pressed="${v.status === 'paused'}">موقوف</button></div></div>` : ''}
         <div class="field"><label for="f-note">ملاحظة</label><textarea id="f-note" name="note" placeholder="اختياري">${esc(v.note)}</textarea></div>
       </details>
       <div class="preview" id="f-preview" aria-live="polite"></div>
@@ -1534,8 +1581,9 @@ function openForm(id) {
   const num = s => { const n = parseFloat(String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g, '').replace('٫', '.')); return Number.isFinite(n) ? n : NaN; };
   const read = () => {
     const fd = new FormData(form);
-    const cyc = fd.get('cycle') === 'custom' ? parseInt(fd.get('custom'), 10) : +fd.get('cycle');
-    return { name: String(fd.get('name') || '').trim(), amount: num(fd.get('amount')), cycle: cyc, nextDue: fd.get('nextDue'), category: fd.get('category'),
+    const oneTime = fd.get('cycle') === 'once';
+    const cyc = oneTime ? 1 : fd.get('cycle') === 'custom' ? parseInt(fd.get('custom'), 10) : +fd.get('cycle');
+    return { oneTime, name: String(fd.get('name') || '').trim(), amount: num(fd.get('amount')), cycle: cyc, nextDue: fd.get('nextDue'), category: fd.get('category'),
       saved: num(fd.get('saved') || 0) || 0, priority: pick.priority, method: pick.method || null, status: pick.status, note: String(fd.get('note') || '').trim() };
   };
   const preview = () => {
@@ -1547,7 +1595,13 @@ function openForm(id) {
     p.innerHTML = `<span>المطلوب شهريًا (${methodName(c.method)})${c.immediate && !c.ready ? ' · الموعد خلال شهر' : ''}</span><b>${money(c.ready ? 0 : c.method === 'fixed' ? c.fixedMonthly : c.dueMonthly)}</b>`;
   };
   form.addEventListener('input', e => { e.target.closest('.field')?.classList.remove('invalid'); preview(); });
-  $('#f-cycle', form).onchange = e => { $('#custom-wrap', form).hidden = e.target.value !== 'custom'; preview(); };
+  $('#f-cycle', form).onchange = e => {
+    const v2 = e.target.value;
+    $('#custom-wrap', form).hidden = v2 !== 'custom';
+    $('#meth-wrap', form).hidden = v2 === 'once';
+    $('#f-due-l', form).textContent = v2 === 'once' ? 'تاريخ السداد' : 'تاريخ السداد القادم';
+    preview();
+  };
   $$('[data-close]', form).forEach(b => b.onclick = () => closeDialog(dlg));
   form.onsubmit = e => {
     e.preventDefault();
@@ -1582,17 +1636,22 @@ function renderDetail(id) {
   if (!it) { closeDialog(dlg); return; }
   const c = E.computeItem(it, state.settings, today);
   const price = E.priceChange(it, today);
-  const sav = E.pauseSavings(it);
+  const sav = E.pauseSavings(it, state.settings, today);
   const pct = Math.round(c.progress * 100);
+  const done = c.status === 'done';
   let call = '';
-  if (c.status === 'paused') call = `<div class="callout info">موقوف — لا يدخل في المجاميع. استئنافه يضيف ${esc(moneyTxt(sav.monthly))} شهريًا.</div>`;
+  if (done) call = `<div class="callout ok">مُنجز ✓ سُدّد${it.doneAt ? ` في <bdi>${dateG(it.doneAt)}</bdi>` : ''} — التزام لمرة واحدة، لا يتكرر ولا يدخل في المجاميع. لإلغاء السداد احذف سجله أدناه.</div>`;
+  else if (c.status === 'paused') call = `<div class="callout info">موقوف — لا يدخل في المجاميع. استئنافه يضيف ${esc(moneyTxt(sav.monthly))} شهريًا.</div>`;
   else if (c.overdue) call = `<div class="callout bad">فات الموعد منذ ${daysWord(-c.daysLeft)} ولم يُسجَّل السداد.${c.ready ? '' : ` ينقصك ${esc(moneyTxt(c.remaining))}.`}</div>`;
   else if (c.ready) call = `<div class="callout ok">جاهز ✓ المدّخر يغطي الدفعة القادمة كاملة.</div>`;
   else if (c.immediate) call = `<div class="callout ${c.status === 'danger' ? 'bad' : 'warn'}">الموعد خلال أقل من شهر: المطلوب فورًا ${esc(moneyTxt(c.remaining))}.</div>`;
   else if (c.behind) call = `<div class="callout warn">بالطريقة الثابتة (${esc(moneyTxt(c.fixedMonthly))}) لن تكتمل قبل الموعد. لتلحق تحتاج ${esc(moneyTxt(c.dueMonthly))} شهريًا.</div>`;
   else if (c.status === 'warn' || c.status === 'danger') call = `<div class="callout ${c.status === 'danger' ? 'bad' : 'warn'}">الموعد ${whenText(c.daysLeft)} والمدّخر غير مكتمل.</div>`;
 
-  const pays = it.payments.slice().reverse().map((p, i) => `<li>
+  const pays = it.payments.slice().reverse().map((p, i) => p.skipped ? `<li>
+      <div class="t"><div><b>تُخطّيت دورة</b> <span class="muted" style="font-size:12.5px">(بدون سداد)</span></div>
+      <div class="s">موعد <bdi>${dateG(p.dueDate)}</bdi> · سُجّل <bdi>${dateG(p.date)}</bdi></div></div>
+      <button class="icon-btn" data-act="pay-del" data-pid="${esc(p.id)}" data-latest="${i === 0}" aria-label="إلغاء التخطّي">${ICON.trash}</button></li>` : `<li>
       <div class="t"><div><b>${money(p.amount)}</b>${p.amount !== p.expected ? ` <span class="muted" style="font-size:12.5px">(المتوقع ${esc(moneyTxt(p.expected))})</span>` : ''}</div>
       <div class="s"><bdi>${dateG(p.date)}</bdi> · عن موعد <bdi>${dateG(p.dueDate)}</bdi>${p.deducted ? ` · خُصم من المدّخر ${esc(moneyTxt(p.deducted))}` : ''} · ${p.fromWallet ? 'من حساب الالتزامات' : 'من خارج الحساب'}</div></div>
       <button class="icon-btn" data-act="pay-edit" data-pid="${esc(p.id)}" aria-label="تعديل السجل">${ICON.edit}</button>
@@ -1602,17 +1661,17 @@ function renderDetail(id) {
 
   const surplus = E.walletBalance(state).surplus;
   dlg.innerHTML = `<div class="sheet">
-    <div class="sheet-h"><div style="min-width:0"><h3>${esc(it.name)}</h3><div class="muted" style="font-size:13px">${E.CATEGORIES[it.category]} · ${it.priority === 'optional' ? 'اختياري' : 'أساسي'} · ${E.cycleLabel(it.cycle)}</div></div>
+    <div class="sheet-h"><div style="min-width:0"><h3>${esc(it.name)}</h3><div class="muted" style="font-size:13px">${E.CATEGORIES[it.category]} · ${it.priority === 'optional' ? 'اختياري' : 'أساسي'} · ${E.itemCycleLabel(it)}</div></div>
       <button class="x" data-close aria-label="إغلاق">${ICON.close}</button></div>
     <div class="sheet-b">
-      <div class="badges" style="display:flex;gap:6px;flex-wrap:wrap">${statusPill(c)}${priceBadge(price)}<span class="pill acc">${methodName(c.method)}${it.method ? '' : ' (افتراضي)'}</span></div>
+      <div class="badges" style="display:flex;gap:6px;flex-wrap:wrap">${statusPill(c)}${priceBadge(price)}${done ? '' : `<span class="pill acc">${methodName(c.method)}${it.oneTime ? '' : it.method ? '' : ' (افتراضي)'}</span>`}</div>
       ${call}
       <div class="kv">
-        <div><div class="lbl">المطلوب شهريًا</div><div class="v">${c.status === 'paused' ? '—' : money(c.monthly)}</div><div class="s">${c.method === 'fixed' ? `حسب الموعد: ${esc(moneyTxt(c.dueMonthly))}` : `الثابت: ${esc(moneyTxt(c.fixedMonthly))}`}</div></div>
-        <div><div class="lbl">المبلغ</div><div class="v">${money(it.amount)}</div><div class="s">سنويًا ${esc(moneyTxt(c.annual, true))}</div></div>
-        <div style="grid-column:1/-1"><div class="lbl">السداد القادم</div><div class="v" style="font-size:15px">${dateFull(it.nextDue)}</div><div class="s">${whenText(c.daysLeft)}${c.monthsLeft > 0 ? ` · ${monthsWord(c.monthsLeft)} ادخار متبقية` : ''}</div></div>
+        <div><div class="lbl">المطلوب شهريًا</div><div class="v">${c.status === 'paused' || done ? '—' : money(c.monthly)}</div><div class="s">${it.oneTime ? 'لمرة واحدة · حسب الموعد' : c.method === 'fixed' ? `حسب الموعد: ${esc(moneyTxt(c.dueMonthly))}` : `الثابت: ${esc(moneyTxt(c.fixedMonthly))}`}</div></div>
+        <div><div class="lbl">المبلغ</div><div class="v">${money(it.amount)}</div><div class="s">${it.oneTime ? 'لا يتكرر' : `سنويًا ${esc(moneyTxt(c.annual, true))}`}</div></div>
+        <div style="grid-column:1/-1"><div class="lbl">${it.oneTime ? 'تاريخ السداد' : 'السداد القادم'}</div><div class="v" style="font-size:15px">${dateFull(it.nextDue)}</div><div class="s">${done ? 'سُدّد' : `${whenText(c.daysLeft)}${c.monthsLeft > 0 ? ` · ${monthsWord(c.monthsLeft)} ادخار متبقية` : ''}`}</div></div>
       </div>
-      <div class="lbl">المدّخر: <b style="color:var(--text)">${money(it.saved)}</b> من ${esc(moneyTxt(it.amount))} (${pct}%)${c.remaining > 0 ? ` · ينقص ${esc(moneyTxt(c.remaining))}` : ''}</div>
+      ${done ? '' : `<div class="lbl">المدّخر: <b style="color:var(--text)">${money(it.saved)}</b> من ${esc(moneyTxt(it.amount))} (${pct}%)${c.remaining > 0 ? ` · ينقص ${esc(moneyTxt(c.remaining))}` : ''}</div>
       <div class="bar ${BAR[c.status] || ''}" style="margin-top:8px"><i style="width:${pct}%"></i></div>
       <div class="muted mt8" style="font-size:12.5px">فائض حساب الالتزامات المتاح: <b style="color:var(--${surplus < 0 ? 'bad' : 'ok'})">${esc(moneyTxt(surplus))}</b></div>
       <div class="depo">
@@ -1621,13 +1680,14 @@ function renderDetail(id) {
         ${it.saved > 0 ? '<button class="btn ghost" data-act="unallocate">أرجِع</button>' : ''}
       </div>
       <div class="btn-row mt8">
-        ${c.monthly > 0 && c.status !== 'paused' ? `<button class="btn-s" data-act="deposit-month">＋ مطلوب هذا الشهر (${esc(moneyTxt(c.monthly))})</button>` : ''}
-        ${c.remaining > 0 && c.status !== 'paused' && c.remaining <= surplus && c.remaining !== c.monthly ? `<button class="btn-s opt" data-act="close-item" data-id="${esc(it.id)}">أقفله من الفائض (${esc(moneyTxt(c.remaining))})</button>` : ''}
-      </div>
+        ${c.monthly > 0 && it.status === 'active' ? `<button class="btn-s" data-act="deposit-month">＋ مطلوب هذا الشهر (${esc(moneyTxt(c.monthly))})</button>` : ''}
+        ${c.remaining > 0 && it.status === 'active' && c.remaining <= surplus && c.remaining !== c.monthly ? `<button class="btn-s opt" data-act="close-item" data-id="${esc(it.id)}">أقفله من الفائض (${esc(moneyTxt(c.remaining))})</button>` : ''}
+      </div>`}
       <div class="acts">
-        <button class="btn ok" data-act="paid">تم السداد</button>
+        ${done ? '' : '<button class="btn ok" data-act="paid">تم السداد</button>'}
         <button class="btn" data-act="edit">تعديل</button>
-        ${it.status === 'active' ? `<button class="btn" data-act="pause">إيقاف مؤقت</button>` : `<button class="btn" data-act="resume">استئناف</button>`}
+        ${done ? '' : it.status === 'active' ? `<button class="btn" data-act="pause">إيقاف مؤقت</button>` : `<button class="btn" data-act="resume">استئناف</button>`}
+        ${!it.oneTime && it.status === 'active' ? `<button class="btn" data-act="skip">تخطّي دورة</button>` : ''}
         <button class="btn danger" data-act="delete">حذف</button>
       </div>
       ${it.note ? `<div class="h3s">ملاحظة</div><div class="note">${esc(it.note)}</div>` : ''}
@@ -1677,12 +1737,12 @@ function openPay(id, payId) {
     $('#p-info', form).innerHTML = (fromW
       ? `سيُخصم ${esc(moneyTxt(ded))} من مخصّص الالتزام${extra > 0 ? ` و${esc(moneyTxt(extra))} من الفائض${extra > Math.max(0, sur) ? ' (الفائض لا يكفي فسيظهر عجز)' : ''}` : ''}.`
       : `دُفع من خارج الحساب: المخصّص (${esc(moneyTxt(ded))}) يرجع إلى الفائض.`)
-      + ` الموعد القادم <bdi>${dateG(next)}</bdi>.`;
+      + (it.oneTime ? ' التزام لمرة واحدة: ينتقل إلى المنجزة بعد السداد.' : ` الموعد القادم <bdi>${dateG(next)}</bdi>.`);
     const w = $('#adopt-wrap', form);
     if (ok && a > 0 && E.round2(a) !== it.amount) {
       const pct = (a - it.amount) / it.amount * 100;
       w.style.display = 'flex';
-      $('#adopt-txt', form).innerHTML = `المبلغ ${pct > 0 ? 'أعلى' : 'أقل'} من المتوقع بـ<bdi dir="ltr">${nf2.format(Math.abs(pct))}%</bdi> — اعتمده سعرًا جديدًا للدورات القادمة (يُحفظ في سجل الأسعار)`;
+      $('#adopt-txt', form).innerHTML = `المبلغ ${pct > 0 ? 'أعلى' : 'أقل'} من المتوقع بـ<bdi dir="ltr">${nf2.format(Math.abs(pct))}%</bdi> — ${it.oneTime ? 'اعتمده مبلغًا نهائيًا (يُحفظ في سجل الأسعار)' : 'اعتمده سعرًا جديدًا للدورات القادمة (يُحفظ في سجل الأسعار)'}`;
     } else w.style.display = 'none';
   };
   amtEl.oninput = () => { amtEl.closest('.field').classList.remove('invalid'); upd(); };
@@ -1696,7 +1756,8 @@ function openPay(id, payId) {
     else {
       const adopt = $('#adopt-wrap', form).style.display !== 'none' && $('#p-adopt', form).checked;
       E.markPaid(state, id, { date: D.valid(date) ? date : today, amount: a, adopt, fromWallet: $('#p-wallet', form).checked }, today);
-      toast(`سُجّل السداد · الموعد القادم ${dateG(state.items.find(x => x.id === id).nextDue)}`);
+      const after = state.items.find(x => x.id === id);
+      toast(after.oneTime ? 'سُجّل السداد · انتقل إلى المنجزة ✓' : `سُجّل السداد · الموعد القادم ${dateG(after.nextDue)}`);
     }
     save(); closeDialog(dlg); render();
   };
@@ -1707,10 +1768,10 @@ function openPay(id, payId) {
 /* ---------- actions ---------- */
 async function pauseFlow(id) {
   const it = state.items.find(x => x.id === id);
-  const s = E.pauseSavings(it);
+  const s = E.pauseSavings(it, state.settings, today);
   const ok = await confirmBox({
     title: `إيقاف «${it.name}» مؤقتًا`,
-    body: `<div class="kv"><div><div class="lbl">توفّر شهريًا</div><div class="v">${money(s.monthly)}</div></div><div><div class="lbl">توفّر سنويًا</div><div class="v">${money(s.yearly, true)}</div></div></div>
+    body: `<div class="kv"><div><div class="lbl">توفّر شهريًا</div><div class="v">${money(s.monthly)}</div></div><div><div class="lbl">${s.once ? 'المتبقي (مرة واحدة)' : 'توفّر سنويًا'}</div><div class="v">${money(s.yearly, true)}</div></div></div>
       <p class="muted" style="margin:0;font-size:14px">لن يدخل في المجاميع ولا التنبيهات ولا جدول الأشهر حتى تستأنفه. يبقى المدّخر وسجلاته كما هي.</p>`,
     ok: 'إيقاف مؤقت',
   });
@@ -1726,6 +1787,16 @@ async function handleAction(act, el) {
     case 'pause': await pauseFlow(id); break;
     case 'resume': E.setStatus(state, id, 'active'); save(); render(); toast('استُؤنف الالتزام'); break;
     case 'paid': openPay(id); break;
+    case 'skip': {
+      const it = state.items.find(x => x.id === id);
+      const next = D.addMonths(it.nextDue, it.cycle, it.dueDay);
+      const ok = await confirmBox({ title: `تخطّي دورة «${it.name}»`, ok: 'تخطَّ الدورة',
+        body: `<p style="margin:0">يُنقل الموعد من <bdi>${dateG(it.nextDue)}</bdi> إلى <bdi>${dateG(next)}</bdi> دون تسجيل سداد، ويبقى المدّخر (${esc(moneyTxt(it.saved))}) كما هو للدورة القادمة.</p>
+          <p class="muted" style="margin:8px 0 0;font-size:13.5px">يظهر في سجل المدفوعات، وحذفه يلغي التخطّي.</p>` });
+      if (!ok) return;
+      E.skipCycle(state, id, today); save(); render(); toast(`تُخطّيت الدورة · الموعد القادم ${dateG(next)}`);
+      break;
+    }
     case 'edit': openForm(id); break;
     case 'delete': {
       const it = state.items.find(x => x.id === id);
@@ -1780,10 +1851,10 @@ async function handleAction(act, el) {
     case 'pay-del': {
       const latest = el.dataset.latest === 'true';
       const ok = await confirmBox({ title: 'حذف سجل السداد', danger: true, ok: 'حذف',
-        body: `<p style="margin:0">${latest ? 'هذا آخر سداد: سيُعاد الموعد إلى تاريخه السابق ويُرجع المبلغ المخصوم إلى المدّخر (تراجع عن السداد).' : 'سيُحذف السجل فقط دون تغيير الموعد أو المدّخر.'}</p>` });
+        body: `<p style="margin:0">${latest && state.items.find(x => x.id === id)?.payments.find(x => x.id === el.dataset.pid)?.skipped ? 'سيُلغى التخطّي ويعود الموعد إلى تاريخه السابق.' : latest ? 'هذا آخر سداد: سيُعاد الموعد إلى تاريخه السابق ويُرجع المبلغ المخصوم إلى المدّخر (تراجع عن السداد).' : 'سيُحذف السجل فقط دون تغيير الموعد أو المدّخر.'}</p>` });
       if (!ok) return;
       const r = E.deletePayment(state, id, el.dataset.pid); save(); render();
-      toast(r.reverted ? 'تم التراجع عن السداد' : 'حُذف السجل');
+      toast(r.reverted ? 'تم التراجع' : 'حُذف السجل');
       break;
     }
     case 'export': exportJson(); break;
