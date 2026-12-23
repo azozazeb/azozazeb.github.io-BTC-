@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const read = f => fs.readFileSync(path.join(__dirname, '..', f, 'index.html'), 'utf8');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f, 'index.html'), 'utf8').replace(/\r\n/g, '\n');   // Windows checkouts may use CRLF
 const html = read('money');
 const script = (src, id) => (src.match(new RegExp(`<script id="${id}">([\\s\\S]*?)</script>`)) || [])[1];
 const ctx = { console };

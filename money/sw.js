@@ -1,5 +1,5 @@
 // Offline cache for مالي. Bump VERSION when files change.
-const PREFIX = 'mali-', VERSION = PREFIX + 'v1';
+const PREFIX = 'mali-', VERSION = PREFIX + 'v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const fill = () => caches.open(VERSION).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))));
 // تدفّق clears every other cache on this origin when it updates, so check on each

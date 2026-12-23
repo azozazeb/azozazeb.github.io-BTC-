@@ -24,7 +24,8 @@ try{var t=(JSON.parse(localStorage.getItem('money.v1')||'{}').settings||{}).them
   --opt:#8d4a78; --opt-soft:#f6e9f2;
   --future:#a3a8a0; --future-soft:rgba(120,125,118,.05); --flash:color-mix(in srgb,var(--accent) 16%,transparent);
   --shadow:0 1px 2px rgba(20,30,25,.05), 0 6px 20px rgba(20,30,25,.05);
-  --radius:16px; --nav-h:64px; --hdr:120px;
+  --radius:16px; --nav-h:56px; --hdr:120px;
+  --safe-b:max(0px, calc(env(safe-area-inset-bottom) - 18px)); /* clear the iPhone home bar without a tall empty strip */
   color-scheme:light;
 }
 :root[data-sec="commit"]{--accent:#4a55a8; --accent-soft:#e8eaf8}
@@ -46,7 +47,7 @@ body{
   font-family:"IBM Plex Sans Arabic","Noto Sans Arabic","Segoe UI","SF Arabic","Geeza Pro",Tahoma,system-ui,sans-serif;
   font-size:16px; line-height:1.5; overflow-x:hidden;
   -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
-  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
+  padding-bottom:calc(var(--nav-h) + var(--safe-b) + 24px);
 }
 .num, input[type=number], .money{font-variant-numeric:tabular-nums}
 button, input, select, textarea{font:inherit; color:inherit}
@@ -211,17 +212,17 @@ input[type=date]::-webkit-date-and-time-value{text-align:end}
 .btn.block{width:100%}
 
 /* ---------- FAB & nav ---------- */
-.fab{position:fixed; inset-inline-end:max(16px, calc((100vw - 720px) / 2 + 16px)); bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px); z-index:30;
+.fab{position:fixed; inset-inline-end:max(16px, calc((100vw - 720px) / 2 + 16px)); bottom:calc(var(--nav-h) + var(--safe-b) + 16px); z-index:30;
   width:58px; height:58px; border-radius:18px; border:0; background:var(--accent); color:var(--on-accent);
   box-shadow:0 6px 20px rgba(0,0,0,.18); display:grid; place-items:center; transition:transform .15s}
 .fab:active{transform:scale(.94)}
 .tabs{position:fixed; inset-inline:0; bottom:0; z-index:25; background:color-mix(in srgb, var(--card) 92%, transparent);
-  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom)}
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-top:1px solid var(--line); padding-bottom:var(--safe-b)}
 .tabs .wrap{display:grid; grid-template-columns:repeat(4,1fr); height:var(--nav-h); padding:0 8px}
 .tabs button{border:0; background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:12px; color:var(--muted); position:relative}
 .tabs .cnt[hidden]{display:none}
 .tabs button[aria-current="page"]{color:var(--accent); font-weight:700}
-.tabs .cnt{position:absolute; top:7px; inset-inline-start:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--bad); color:#fff; font-size:11px; display:grid; place-items:center; font-weight:700}
+.tabs .cnt{position:absolute; top:3px; inset-inline-start:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--bad); color:#fff; font-size:11px; display:grid; place-items:center; font-weight:700}
 
 /* ---------- dialogs (bottom sheets) ---------- */
 dialog{border:0; padding:0; background:var(--card); color:var(--text); width:100%; max-width:560px; max-height:92vh; max-height:92dvh;
@@ -234,7 +235,7 @@ dialog::backdrop{background:rgba(10,15,14,.42); animation:fadeIn .2s}
 .sheet-h{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px 10px; border-bottom:1px solid var(--line)}
 .sheet-h h3{font-size:17px; unicode-bidi:plaintext}
 .sheet-b{padding:14px 18px; overflow-y:auto; overscroll-behavior:contain}
-.sheet-f{display:flex; gap:8px; padding:12px 18px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card)}
+.sheet-f{display:flex; gap:8px; padding:12px 18px calc(12px + var(--safe-b)); border-top:1px solid var(--line); background:var(--card)}
 .sheet-f .btn{flex:1}
 .x{width:40px; height:40px; border-radius:12px; border:0; background:var(--card-2); display:grid; place-items:center; flex:none}
 .field{margin-bottom:12px}
@@ -541,7 +542,7 @@ main{padding-top:4px!important}
 .set-row.col>.seg button{min-height:42px}
 
 /* ---------- toast ---------- */
-.toast{position:fixed;inset-inline:16px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 86px);z-index:60;display:flex;justify-content:center;pointer-events:none}
+.toast{position:fixed;inset-inline:16px;bottom:calc(var(--nav-h) + var(--safe-b) + 86px);z-index:60;display:flex;justify-content:center;pointer-events:none}
 .toast>div{display:flex;align-items:center;gap:12px;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;max-width:480px}
 .toast.on>div{opacity:1;transform:none}
 .toast button{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;min-height:36px;white-space:nowrap}
