@@ -507,6 +507,21 @@ main{padding-top:4px!important}
 .pend .t{flex:1;min-width:0;font-size:14px;line-height:1.5}
 .pend small{display:block;font-size:12px;color:var(--muted)}
 .pend .icon-btn{width:40px;height:40px}
+.goal{margin-bottom:8px}
+.gopen{display:block;width:100%;border:0;background:transparent;padding:0;text-align:start;color:inherit;font:inherit}
+.gopen .gh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.gh>b{unicode-bidi:plaintext;text-align:start;min-width:0;overflow-wrap:anywhere}
+.gh>span{white-space:nowrap}
+.gh small{color:var(--muted);font-size:12.5px}
+.gopen .bar,.gopen .subnote{display:block}
+.gacts{display:flex;gap:8px;margin-top:12px}
+.gacts .btn{flex:1}
+.gdone{margin-top:8px}
+.gdone summary{padding:12px 4px;font-size:14px;color:var(--muted);cursor:pointer;min-height:44px}
+.warnc{color:var(--warn)}
+.held{color:var(--accent);font-weight:600;white-space:nowrap}
+.tx-ic.goal{margin:0;background:var(--accent-soft);color:var(--accent)}
+.nt.gl svg{color:var(--accent)}
 .lday{font-size:13px;color:var(--muted);font-weight:600;margin:12px 4px 6px}
 .ledger .lday:first-child{margin-top:0}
 .lrow{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:6px;min-height:52px}
@@ -1490,7 +1505,7 @@ const CommitEngine = (() => {
 const MoneyEngine = (() => {
   'use strict';
   const F = globalThis.FlowEngine, C = CommitEngine, D = C.D;
-  const VERSION = 1;
+  const VERSION = 2;                         // 2: purchase goals
   const toC = x => Math.round((Number(x) || 0) * 100);
   const toR = c => Math.round(c) / 100;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1508,13 +1523,14 @@ const MoneyEngine = (() => {
   const fail = (code, msg, data) => { throw new MoneyError(code, msg, data); };
 
   /* ---------- state ---------- */
-  function defaultSettings() { return { theme: 'auto', monthStart: 1, priority: 'commit' }; }
+  function defaultSettings() { return { theme: 'auto', monthStart: 1, priority: 'commit', goalAlert: 2000 }; }
   function createState(today) {
     return {
       app: 'mali', version: VERSION,
       flow: F.createState(today),
       commit: { version: 2, settings: C.normalizeSettings(), items: [] },
       money: { opening: { date: today, amount: 0 }, moves: [], baselines: { period: null, items: {} } },
+      goals: [],
       settings: defaultSettings(),
       backup: { last: null, since: today },
       setup: { done: false },
@@ -1535,6 +1551,8 @@ const MoneyEngine = (() => {
       if (['month', 'due'].includes(m.dist)) out.dist = m.dist;
       if (PRIORITIES.includes(m.priority)) out.priority = m.priority;
       if (allocs.length) out.allocs = allocs;
+      const goals = out.to === 'spend' && Array.isArray(m.goals) ? m.goals.filter(a => a && a.id && +a.amount > 0).map(a => ({ id: String(a.id), amount: Math.round(+a.amount) })) : [];
+      if (goals.length) out.goals = goals;
       return out;
     }
     if (!WALLETS.includes(m.wallet)) return null;
@@ -1549,6 +1567,7 @@ const MoneyEngine = (() => {
     }
     if (m.kind === 'withdraw') return base;
     if (m.kind === 'commitPay' && m.wallet === 'spend') return Object.assign(base, { itemId: String(m.itemId || ''), payId: String(m.payId || '') });
+    if (m.kind === 'goalPay' && m.wallet === 'spend') return Object.assign(base, { goalId: String(m.goalId || '') });
     return null;
   }
 
@@ -1562,6 +1581,7 @@ const MoneyEngine = (() => {
     const o = raw.money.opening;
     if (isObj(o) && D.valid(o.date)) st.money.opening = { date: o.date, amount: Math.round(+o.amount) || 0 };
     st.money.moves = (Array.isArray(raw.money.moves) ? raw.money.moves : []).map(normalizeMove).filter(Boolean);
+    st.goals = (Array.isArray(raw.goals) ? raw.goals : []).map(g => normalizeGoal(g, today)).filter(Boolean);
     const b = raw.money.baselines;
     if (isObj(b) && D.valid(b.period) && isObj(b.items)) {
       st.money.baselines.period = b.period;
@@ -1575,6 +1595,7 @@ const MoneyEngine = (() => {
       theme: ['light', 'dark'].includes(s.theme) ? s.theme : 'auto',
       monthStart: Math.min(31, Math.max(1, Math.round(+s.monthStart) || 1)),
       priority: PRIORITIES.includes(s.priority) ? s.priority : 'commit',
+      goalAlert: s.goalAlert != null && +s.goalAlert >= 0 ? Math.round(+s.goalAlert) : 2000,
     };
     if (isObj(raw.backup)) {
       st.backup.last = D.valid(raw.backup.last) ? raw.backup.last : null;
@@ -1586,9 +1607,9 @@ const MoneyEngine = (() => {
 
   /** Run a change; on any error the data goes back exactly as it was. */
   function atomic(state, fn) {
-    const snap = JSON.stringify({ i: state.commit.items, m: state.money });
+    const snap = JSON.stringify({ i: state.commit.items, m: state.money, g: state.goals });
     try { return fn(); } catch (e) {
-      const s = JSON.parse(snap); state.commit.items = s.i; state.money = s.m;
+      const s = JSON.parse(snap); state.commit.items = s.i; state.money = s.m; state.goals = s.g;
       throw e;
     }
   }
@@ -1658,29 +1679,233 @@ const MoneyEngine = (() => {
   function wallets(state, today) {
     const cw = C.walletBalance(commitView(state));
     const spend = spendBalance(state, today), commit = toC(cw.balance), surplus = toC(cw.surplus);
+    const held = reserved(state, today);
     return {
-      spend, commit, total: spend + commit,
+      spend, commit, total: spend + commit, reserved: held,
       allocated: toC(cw.allocated), commitSurplus: surplus,
       // surplus that is not already promised to a transfer waiting in the bank
       commitFree: surplus - pendingOut(state, 'commit'),
-      spendFree: spend - pendingOut(state, 'spend'),
+      // and spending money that is neither promised nor set aside for a goal
+      spendFree: spend - pendingOut(state, 'spend') - held,
     };
   }
 
-  /* ---------- daily plan: FlowEngine + surplus given away ---------- */
+  /* ---------- purchase goals ---------- */
+  /**
+   * A goal sets money aside inside the spending wallet for one purchase. Every
+   * amount is an entry that says where it came from:
+   *   day     taken from a day's allowance (that day has less to spend)
+   *   surplus taken from the plan surplus
+   *   income  taken from real money in the wallet, the daily plan is untouched
+   * Entries dated after today are only scheduled. Cancelling or trimming a goal
+   * drops its entries, so the money goes back exactly where it came from.
+   * Buying is one `goalPay` move: it leaves the wallet but is never an expense.
+   */
+  const GOAL_FROM = ['day', 'surplus', 'income'];
+  function normalizeEntry(e) {
+    const amount = isObj(e) ? Math.round(+e.amount) : 0;
+    if (!(amount > 0) || !D.valid(e.date) || !GOAL_FROM.includes(e.from)) return null;
+    const out = { id: String(e.id || uid()), from: e.from, amount, date: e.date, created: +e.created || 0 };
+    if (e.auto) out.auto = true;
+    if (e.moveId) out.moveId = String(e.moveId);
+    return out;
+  }
+  function normalizeGoal(g, today) {
+    if (!isObj(g) || !(Math.round(+g.target) > 0)) return null;
+    const out = { id: String(g.id || uid()), name: String(g.name || 'هدف شراء').trim().slice(0, 60), note: String(g.note || '').trim().slice(0, 200), target: Math.round(+g.target),
+      created: D.valid(g.created) ? g.created : today, status: ['bought', 'cancelled'].includes(g.status) ? g.status : 'open', method: null,
+      entries: (Array.isArray(g.entries) ? g.entries : []).map(normalizeEntry).filter(Boolean) };
+    const m = g.method;
+    if (out.status === 'open' && isObj(m) && Math.round(+m.amount) > 0 && D.valid(m.next)) {
+      out.method = { amount: Math.round(+m.amount), next: m.next, paused: !!m.paused };
+      if (isObj(m.skip) && D.valid(m.skip.date)) out.method.skip = { date: m.skip.date, why: m.skip.why === 'cash' ? 'cash' : 'min' };
+    }
+    if (out.status === 'bought' && isObj(g.bought)) out.bought = { price: Math.round(+g.bought.price) || 0, date: D.valid(g.bought.date) ? g.bought.date : today, moveId: String(g.bought.moveId || '') };
+    return out;
+  }
+  const getGoal = (state, id) => state.goals.find(g => g.id === id) || fail('MISSING', 'الهدف غير موجود');
+  const openGoal = (state, id) => { const g = getGoal(state, id); if (g.status !== 'open') fail('CLOSED', 'هذا الهدف مغلق'); return g; };
+  const goalSaved = (g, today) => sum(g.entries, e => (e.date <= today ? e.amount : 0));
+  const goalLeft = g => Math.max(0, g.target - sum(g.entries, e => e.amount));
+  /** Money in the spending wallet that already belongs to a goal. */
+  const reserved = (state, today) => sum(state.goals, g => (g.status === 'open' ? goalSaved(g, today) : 0));
+  const activeDaily = g => g.status === 'open' && !!g.method && !g.method.paused && goalLeft(g) > 0;
+  const dailyTotal = state => sum(state.goals, g => (activeDaily(g) ? Math.min(g.method.amount, goalLeft(g)) : 0));
+  const addEntry = (g, e) => { const n = normalizeEntry(Object.assign({ created: Date.now() + g.entries.length }, e)); g.entries.push(n); return n; };
+
+  /**
+   * Take the daily instalments that are due, up to today. An instalment never
+   * pushes a day under its minimum, never causes a deficit and never reserves
+   * money the wallet does not hold: it waits instead, and the goal ends later.
+   */
+  function runGoals(state, today) {
+    const added = [], start = state.flow.settings.startDate;
+    const due = d => state.goals.filter(g => activeDaily(g) && g.method.next <= d);
+    if (today < start || !due(today).length) return added;
+    let d = due(today).reduce((a, g) => (g.method.next < a ? g.method.next : a), today);
+    if (d < start) d = start;
+    for (; d <= today; d = D.addDays(d, 1)) {
+      const list = due(d); if (!list.length) continue;
+      const res = planResult(state, today), day = res.byKey[d];
+      let room = day.available - Math.max(res.floor, day.spent);
+      for (const g of list) {
+        const amount = Math.min(g.method.amount, goalLeft(g));
+        const why = amount > room ? 'min' : amount > wallets(state, today).spendFree ? 'cash' : null;
+        if (why) { g.method.skip = { date: d, why }; if (d < today) g.method.next = D.addDays(d, 1); continue; }
+        added.push(addEntry(g, { from: 'day', amount, date: d, auto: true }));
+        room -= amount; g.method.next = D.addDays(d, 1); delete g.method.skip;
+      }
+    }
+    return added;
+  }
+  /** Expected instalments of the coming days, and the day each goal completes (null = not on this plan). */
+  function goalForecast(state, today, res) {
+    res = res || planResult(state, today);
+    const eta = {}, byDay = {}, left = new Map();
+    for (const g of state.goals) {
+      if (g.status !== 'open') continue;
+      const l = goalLeft(g);
+      eta[g.id] = l ? null : g.entries.reduce((a, e) => (e.date > a ? e.date : a), '');
+      if (l && activeDaily(g)) left.set(g, l);
+    }
+    const start = state.flow.settings.startDate;
+    for (let i = 1, d = D.addDays(today, 1); left.size && i <= 1100; i++, d = D.addDays(d, 1)) {
+      if (d < start) continue;
+      const day = res.byKey[d];
+      let room = day ? day.available - Math.max(res.floor, day.spent) : res.base - res.floor;
+      for (const [g, l] of [...left]) {
+        if (g.method.next > d) continue;
+        const amount = Math.min(g.method.amount, l);
+        if (amount > room) continue;
+        room -= amount; (byDay[d] = byDay[d] || []).push({ id: g.id, name: g.name, amount, planned: true });
+        if (l - amount) left.set(g, l - amount); else { left.delete(g); eta[g.id] = [d, ...g.entries.map(e => e.date)].sort().pop(); }
+      }
+    }
+    return { eta, byDay };
+  }
+
+  const cleanName = n => String(n || '').trim() || fail('NAME', 'اكتب اسم الشيء الذي تريد شراءه');
+  function addGoal(state, o, today) {
+    const g = normalizeGoal({ name: cleanName(o.name), note: o.note, target: checkAmount(o.target), created: today }, today);
+    state.goals.push(g);
+    return g;
+  }
+  function updateGoal(state, id, o) {
+    const g = openGoal(state, id), target = checkAmount(o.target), has = sum(g.entries, e => e.amount), name = cleanName(o.name);
+    if (target < has) fail('TARGET', 'جمعت أكثر من هذا المبلغ. احذف بعض المبالغ من السجل أولًا', { has });
+    Object.assign(g, { name: name.slice(0, 60), note: String(o.note || '').trim().slice(0, 200), target });
+    return g;
+  }
+  /** o: { amount, next } starts or changes the daily instalment; null stops it. */
+  function setGoalMethod(state, id, o, today) {
+    const g = openGoal(state, id);
+    if (!o) { g.method = null; return g; }
+    const amount = checkAmount(o.amount), next = o.next || today;
+    if (!D.valid(next) || next < today) fail('DATE', 'اختر اليوم أو تاريخًا قادمًا');
+    // today's instalment was already taken: the new amount starts tomorrow
+    const taken = next === today && g.entries.some(e => e.auto && e.date === today);
+    g.method = { amount, next: taken ? D.addDays(today, 1) : next, paused: false };
+    return g;
+  }
+  function pauseGoal(state, id, paused, today) {
+    const g = openGoal(state, id); if (!g.method) return g;
+    g.method.paused = !!paused; delete g.method.skip;
+    if (!paused && g.method.next < today) g.method.next = today;
+    return g;
+  }
+  /** The most that can be taken from day `date` without causing a deficit on it. */
+  function dayRoom(state, date, today) {
+    const res = planResult(state, today), day = res.byKey[date];
+    return date < state.flow.settings.startDate ? 0 : Math.max(0, day ? day.available - day.spent : res.base);
+  }
+  function fundGoal(state, id, o, today) {
+    return atomic(state, () => {
+      const g = openGoal(state, id), amount = checkAmount(o.amount), left = goalLeft(g);
+      if (!GOAL_FROM.includes(o.from)) fail('INVALID', 'اختر من أين يأتي المبلغ');
+      if (amount > left) fail('OVER_GOAL', 'المبلغ أكبر من الباقي للهدف', { max: left });
+      const date = o.from === 'day' ? o.date || today : today;
+      if (o.from === 'surplus') { const max = maxSurplusTransfer(state, today); if (amount > max) fail('OVER_SURPLUS', 'المبلغ أكبر من الحد المتاح من الفائض', { max }); }
+      if (o.from === 'day') {
+        if (!D.valid(date) || date < today) fail('DATE', 'اختر اليوم أو تاريخًا قادمًا');
+        const max = dayRoom(state, date, today); if (amount > max) fail('OVER_DAY', 'المبلغ أكبر من المتاح في ذلك اليوم', { max });
+      }
+      if (date === today) checkCover(state, 'spend', amount, today);
+      return addEntry(g, { from: o.from, amount, date });
+    });
+  }
+  function removeEntry(state, id, entryId) {
+    const g = openGoal(state, id), n = g.entries.length;
+    g.entries = g.entries.filter(e => e.id !== entryId);
+    if (g.entries.length === n) fail('MISSING', 'المبلغ غير موجود');
+    return g;
+  }
+  /**
+   * Record the purchase. A higher price needs `cover` (surplus | day | income);
+   * with a lower price the rest goes back to where it came from, latest first.
+   */
+  function buyGoal(state, id, o, today) {
+    return atomic(state, () => {
+      const g = openGoal(state, id), price = checkAmount(o.price);
+      g.entries = g.entries.filter(e => e.date <= today);
+      const have = goalSaved(g, today), short = price - have;
+      checkCover(state, 'spend', short, today);
+      if (short > 0) {
+        if (!GOAL_FROM.includes(o.cover)) fail('GOAL_SHORT', 'اختر من أين يأتي الفرق', { short });
+        if (o.cover === 'surplus') { const max = maxSurplusTransfer(state, today); if (short > max) fail('OVER_SURPLUS', 'الفائض لا يغطي الفرق', { max }); }
+        addEntry(g, { from: o.cover, amount: short, date: today });
+      }
+      let back = Math.max(0, -short);
+      const list = g.entries.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created));
+      for (const e of list) { const t = Math.min(back, e.amount); e.amount -= t; back -= t; }
+      g.entries = g.entries.filter(e => e.amount > 0);
+      const move = normalizeMove({ kind: 'goalPay', wallet: 'spend', amount: price, date: today, goalId: id, note: `شراء «${g.name}»`, created: Date.now() });
+      state.money.moves.push(move);
+      Object.assign(g, { status: 'bought', method: null, bought: { price, date: today, moveId: move.id } });
+      return { goal: g, move, returned: Math.max(0, -short) };
+    });
+  }
+  function cancelGoal(state, id, today) {
+    const g = openGoal(state, id), returned = goalSaved(g, today);
+    Object.assign(g, { status: 'cancelled', method: null, entries: g.entries.filter(e => e.date <= today) });
+    return { goal: g, returned };
+  }
+  function removeGoal(state, id) {
+    if (getGoal(state, id).status !== 'cancelled') fail('CLOSED', 'ألغِ الهدف أولًا');
+    state.goals = state.goals.filter(g => g.id !== id);
+  }
+  /** Goal shares of an income: [{id, amount}], checked against what each goal still needs. */
+  function goalShares(state, list) {
+    return (Array.isArray(list) ? list : []).filter(x => x && Math.round(+x.amount) > 0).map(x => {
+      const g = openGoal(state, x.id), amount = Math.round(+x.amount), max = goalLeft(g);
+      if (amount > max) fail('OVER_GOAL', `المبلغ أكبر من الباقي لـ«${g.name}»`, { max });
+      return { id: g.id, amount };
+    });
+  }
+  const linkedToMove = (state, id) => sum(state.goals, g => (g.status === 'open' ? sum(g.entries, e => (e.moveId === id ? e.amount : 0)) : 0));
+
+  /* ---------- daily plan: FlowEngine + surplus given away + goals ---------- */
   /**
    * FlowEngine knows nothing about transfers. A surplus transfer on day d is
    * applied by restarting its calculation on d with a smaller opening surplus.
    * That is exact, because a positive surplus means no deduction is pending.
    * If older expenses were edited later and the surplus no longer covers the
    * transfer, the uncovered part is treated as overspending on that day.
+   * Money set aside for a goal counts as used on its day while calculating, then
+   * is shown as a smaller allowance, because it was not spent.
    */
-  function flowResult(state, today) {
-    const flow = state.flow, by = {};
+  function planResult(state, today) {
+    const flow = state.flow, by = {}, toGoal = {}, aside = {}, start = flow.settings.startDate;
+    for (const g of state.goals) if (g.status !== 'cancelled') for (const e of g.entries) {
+      if (e.date < start || e.from === 'income') continue;
+      const row = { id: g.id, name: g.name, amount: e.amount };
+      if (e.from === 'day') (aside[e.date] = aside[e.date] || []).push(row);
+      else { by[e.date] = (by[e.date] || 0) + e.amount; (toGoal[e.date] = toGoal[e.date] || []).push(row); }
+    }
+    const own = flow.transactions.concat(Object.keys(aside).map(d => ({ id: '~goal' + d, type: 'expense', amount: toR(sum(aside[d], a => a.amount)), date: d, note: '' })));
     for (const m of state.money.moves) if (m.kind === 'transfer' && m.fromSurplus && m.status === 'confirmed') by[m.date] = (by[m.date] || 0) + m.amount;
     const dates = Object.keys(by).filter(k => k >= flow.settings.startDate && k <= today).sort();
-    if (!dates.length) return F.compute(flow, today);
-    const cur = { settings: Object.assign({}, flow.settings), transactions: flow.transactions.slice(), plans: flow.plans };
+    if (!dates.length && own.length === flow.transactions.length) return F.compute(flow, today);
+    const cur = { settings: Object.assign({}, flow.settings), transactions: own, plans: flow.plans };
     let kept = []; const short = {};
     for (const d of dates) {
       const res = F.compute(cur, today), before = res.byKey[d].reserveBefore, use = Math.min(before, by[d]);
@@ -1697,12 +1922,28 @@ const MoneyEngine = (() => {
     const last = F.compute(cur, today);
     const days = kept.concat(last.days);
     for (const x of days) {
-      if (by[x.key]) x.surplusOut = by[x.key];
+      const goalPart = sum(toGoal[x.key] || [], a => a.amount);
+      if (goalPart) x.goalSurplus = toGoal[x.key];
+      if (by[x.key] > goalPart) x.surplusOut = by[x.key] - goalPart;
       if (short[x.key]) { x.spent -= short[x.key]; x.surplusShort = short[x.key]; }
+      if (aside[x.key]) { const a = sum(aside[x.key], g => g.amount); x.available -= a; x.spent -= a; x.goals = aside[x.key]; x.status = F.dayStatus(x, flow.settings.alertPct); }
     }
     return Object.assign({}, last, aggregate(days, flow.settings, today), {
       outstanding: last.outstanding + sum(kept, x => x.unrecovered),
     });
+  }
+  /** The daily plan as shown: coming days also give up the goal instalments expected from them. */
+  function flowResult(state, today) {
+    const res = planResult(state, today);
+    if (!state.goals.some(activeDaily)) return res;
+    const { byDay } = goalForecast(state, today, res);
+    let hit = false;
+    for (const x of res.days) {
+      const list = byDay[x.key]; if (!list) continue;
+      const a = sum(list, g => g.amount);
+      x.available -= a; x.diff -= a; x.goals = (x.goals || []).concat(list); x.status = F.dayStatus(x, state.flow.settings.alertPct); hit = true;
+    }
+    return hit ? Object.assign(res, aggregate(res.days, state.flow.settings, today)) : res;
   }
   /** Weeks, month, events and totals over a list of days (same rules as FlowEngine). */
   function aggregate(days, s, today) {
@@ -1750,10 +1991,11 @@ const MoneyEngine = (() => {
     const p = period(today, state.settings.monthStart);
     const inj = Math.max(0, toC(state.flow.settings.dailyInjection));
     const spentToday = sum(state.flow.transactions, t => (t.date === today ? toC(t.amount) : 0));
-    const todayLeft = Math.max(0, inj - spentToday);       // today counts only for what is left of it
+    const setAside = sum(state.goals, g => (g.status === 'cancelled' ? 0 : sum(g.entries, e => (e.date === today && e.from === 'day' ? e.amount : 0))));
+    const todayLeft = Math.max(0, inj - spentToday - setAside);       // today counts only for what is left of it
     const need = todayLeft + inj * p.daysAfterToday, week = todayLeft + inj * 6;
-    const balance = spendBalance(state, today);
-    const expected = balance + pendingIn(state, 'spend') - pendingOut(state, 'spend');
+    const balance = spendBalance(state, today) - reserved(state, today);   // goal money is not for the days
+    const expected = balance + pendingIn(state, 'spend') - sum(pendingList(state), m => sum(m.goals || [], a => a.amount)) - pendingOut(state, 'spend');
     const level = inj === 0 ? (balance < 0 ? 'bad' : 'ok') : balance < 0 || balance < week ? 'bad' : balance < need ? 'warn' : 'ok';
     return { period: p, injection: inj, need, week, balance, gap: Math.max(0, need - expected), level,
       daysLeft: p.daysAfterToday + 1, daysCovered: inj > 0 ? Math.max(0, Math.floor(balance / inj)) : null };
@@ -1857,14 +2099,17 @@ const MoneyEngine = (() => {
       if (!WALLETS.includes(o.wallet)) fail('WALLET', 'اختر المحفظة');
       if (commit < 0 || spend < 0 || commit + spend !== amount) fail('SPLIT', 'مجموع التوزيع يجب أن يساوي الدخل');
       checkDate(state, o.date, today, o.wallet);
+      const goals = goalShares(state, o.goals);
+      if (sum(goals, g => g.amount) > spend) fail('SPLIT', 'نصيب الأهداف أكبر من نصيب المصاريف');
       const inc = normalizeMove({ kind: 'income', wallet: o.wallet, source: o.source, amount, date: o.date, note: o.note, created: Date.now() });
       state.money.moves.push(inc);
       const share = o.wallet === 'spend' ? commit : spend;
       let transfer = null;
       if (share > 0) {
-        transfer = normalizeMove({ kind: 'transfer', from: o.wallet, amount: share, date: o.date, status: 'pending', incomeId: inc.id, dist: o.dist, priority: o.priority, note: 'نصيب من الدخل', created: Date.now() + 1 });
+        transfer = normalizeMove({ kind: 'transfer', from: o.wallet, amount: share, date: o.date, status: 'pending', incomeId: inc.id, dist: o.dist, priority: o.priority, goals, note: 'نصيب من الدخل', created: Date.now() + 1 });
         state.money.moves.push(transfer);
       }
+      if (o.wallet === 'spend') for (const a of goals) addEntry(getGoal(state, a.id), { from: 'income', amount: a.amount, date: o.date, moveId: inc.id });
       if (o.wallet === 'commit' && commit > 0) {
         const a = distribute(state, o.dist, commit, today, o.priority);
         if (a.length) inc.allocs = a;
@@ -1876,13 +2121,20 @@ const MoneyEngine = (() => {
   /* ---------- transfers ---------- */
   const getMove = (state, id) => state.money.moves.find(m => m.id === id) || fail('MISSING', 'الحركة غير موجودة');
   /** Money in the source wallet, ignoring what is only promised. */
-  const inWallet = (state, w, today) => (w === 'spend' ? spendBalance(state, today) : commitBalance(state));
+  const inWallet = (state, w, today) => (w === 'spend' ? spendBalance(state, today) - reserved(state, today) : commitBalance(state));
   function checkCover(state, w, amount, today) {
     const have = inWallet(state, w, today);
-    if (amount > have) fail('NOT_ENOUGH', 'رصيد المحفظة لا يكفي', { have, short: amount - Math.max(0, have) });
+    if (amount > have) fail('NOT_ENOUGH', w === 'spend' && reserved(state, today) ? 'الرصيد غير المحجوز لا يكفي' : 'رصيد المحفظة لا يكفي', { have, short: amount - Math.max(0, have) });
   }
   function applyArrival(state, t, today) {
-    if (t.to !== 'commit' || !t.dist) return;
+    if (t.to === 'spend') {                                  // the goals' part of an income that landed elsewhere
+      for (const a of t.goals || []) {
+        const g = state.goals.find(x => x.id === a.id && x.status === 'open'), amount = g ? Math.min(a.amount, goalLeft(g)) : 0;
+        if (amount) addEntry(g, { from: 'income', amount, date: t.date, moveId: t.id });
+      }
+      return;
+    }
+    if (!t.dist) return;
     const a = distribute(state, t.dist, t.amount, today, t.priority);
     if (a.length) t.allocs = a;
   }
@@ -1930,6 +2182,7 @@ const MoneyEngine = (() => {
       syncBaselines(state, today);
       const m = getMove(state, id), before = m.amount, spend = m.kind === 'transfer' || m.wallet === 'spend';
       if (m.kind === 'commitPay') fail('LINKED', 'عدّل هذه الحركة من سجل سداد الالتزام');
+      if (m.kind === 'goalPay') fail('LINKED', 'تراجع عن الشراء ثم سجّله من جديد');
       if (patch.date != null && patch.date !== m.date) m.date = checkDate(state, patch.date, today, spend ? 'spend' : 'commit');
       if (patch.note != null) m.note = String(patch.note).slice(0, 160);
       if (patch.source && m.kind === 'income' && SOURCES[patch.source]) m.source = patch.source;
@@ -1939,6 +2192,7 @@ const MoneyEngine = (() => {
           const linked = state.money.moves.find(x => x.incomeId === id);
           if (linked && linked.amount > next) fail('SPLIT', 'الدخل أقل من التحويل المرتبط به. عدّل التحويل أولًا');
         }
+        if (next < before && next < Math.max(linkedToMove(state, id), m.status === 'pending' ? sum(m.goals || [], a => a.amount) : 0)) fail('SPLIT', 'خصصت من هذا المبلغ لأهداف الشراء أكثر من ذلك');
         if (next > before) {
           if (m.kind === 'withdraw') checkCover(state, m.wallet, next - before, today);
           if (m.kind === 'transfer' && m.status === 'confirmed') checkCover(state, m.from, next - before, today);
@@ -1959,6 +2213,10 @@ const MoneyEngine = (() => {
       state.money.moves = state.money.moves.filter(x => x.id !== id && !(x.incomeId === id && x.status === 'pending'));
       for (const x of state.money.moves) if (x.incomeId === id) delete x.incomeId;
       if (m.allocs) releaseAllocs(state, m.allocs, today);
+      for (const g of state.goals) {
+        if (g.status === 'open') g.entries = g.entries.filter(e => e.moveId !== id);
+        if (m.kind === 'goalPay' && g.id === m.goalId && g.status === 'bought') { g.status = 'open'; delete g.bought; }   // undo the purchase
+      }
       return m;
     });
   }
@@ -2083,6 +2341,8 @@ const MoneyEngine = (() => {
     if (wallet === 'spend') {
       for (const t of state.flow.transactions) out.push({ type: 'expense', id: t.id, date: t.date, created: t.created || 0, amount: -toC(t.amount), tx: t });
       for (const l of out) if (l.date < o.date) l.ignored = true;      // older than the opening balance
+      // money set aside for a goal: shown with its goal, but the balance does not move
+      for (const g of state.goals) if (g.status !== 'cancelled') for (const e of g.entries) out.push({ type: 'goalSave', id: e.id, date: e.date, created: e.created, amount: e.amount, held: true, goal: g, entry: e });
       out.push({ type: 'opening', id: '~opening', date: o.date, created: -1, amount: o.amount });
     } else {
       for (const it of state.commit.items) for (const p of it.payments) if (p.fromWallet && p.amount > 0) out.push({ type: 'payment', id: p.id, date: p.date, created: 0, amount: -toC(p.amount), item: it, pay: p });
@@ -2146,6 +2406,7 @@ const MoneyEngine = (() => {
     flowResult, aggregate, maxSurplusTransfer, spendNeed, commitNeed, coverage, splitEffect, planIncome,
     recordIncome, addTransfer, confirmTransfer, editMove, deleteMove, addWithdraw, reconcile, setOpening,
     addItem, updateItem, allocate, unallocate, applyDistribution, markPaid, payLink, editPayment, deletePayment, skipCycle, setStatus, removeItem,
+    runGoals, goalForecast, goalSaved, goalLeft, reserved, dailyTotal, dayRoom, addGoal, updateGoal, setGoalMethod, pauseGoal, fundGoal, removeEntry, buyGoal, cancelGoal, removeGoal,
     detect, looksDemo, inspectLegacy, importLegacy, backupDue,
   };
 })();
@@ -2363,6 +2624,7 @@ const i = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>
 const ic = {
   down: i('<path d="M12 5v14M6 13l6 6 6-6"/>'), up: i('<path d="M12 19V5M6 11l6-6 6 6"/>'),
   warn: i('<path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/>'),
+  goal: i('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'),
   shield: i('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'), split: i('<path d="M4 12h6l4-6h6M14 18h6M10 12l4 6"/>'),
 };
 const App = { get state() { return S.flow; }, res: null, today, back: 0, txLimit: 60, evFilter: 'all', prev: new Map(), dayKey: null, planDraft: null, entry: null, scrolled: false };
@@ -2580,6 +2842,8 @@ function dayHtml(d) {
     return `<p class="nt ded">${ic.down}<span>خصم ${money(eff)} ${why}${g.covered ? ` (غطّى الفائض ${money(g.covered)})` : ''}</span></p>`;
   }).join('');
   if (d.deficit > 0) notes += `<p class="nt def">${ic.split}<span>تجاوز بـ ${money(d.deficit)} · ${deficitText(d)}${d.deficit > d.fromReserve ? ` <button class="flink" data-act="plan" data-k="${k}">تعديل التوزيع</button>` : ''}</span></p>`;
+  for (const g of d.goals || []) notes += `<p class="nt gl">${ic.goal}<span>${g.planned ? 'قسط متوقع' : 'وُضع'} ${money(g.amount)} لـ«${esc(g.name)}»</span></p>`;
+  for (const g of d.goalSurplus || []) notes += `<p class="nt gl">${ic.goal}<span>وُضع ${money(g.amount)} من رصيد الفائض لـ«${esc(g.name)}»</span></p>`;
   if (d.surplusOut) notes += `<p class="nt res">${ic.up}<span>حُوّل ${money(d.surplusOut)} من رصيد الفائض إلى الالتزامات${d.surplusShort ? ` · منها ${money(d.surplusShort)} لم يعد الفائض يغطيها فخُصمت من الأيام القادمة` : ''}</span></p>`;
   if (d.deficit > 0) { /* explained above */ }
   else if (d.surplus > 0) notes += `<p class="nt res">${ic.up}<span>فائض ${money(d.surplus)} · ${surplusText(d)}</span></p>`;
@@ -2669,6 +2933,13 @@ function renderWeekly() {
   animateNums($('#weekList'));
 }
 
+/** Goal money in the expenses list: labelled with its goal, and never added to the day's spending. */
+function goalRow(l) {
+  const save = l.type === 'goalSave', name = save ? l.goal.name : (S.goals.find(g => g.id === l.move.goalId) || {}).name || '';
+  return `<button class="tx" data-act="m-goal" data-id="${esc(save ? l.goal.id : l.move.goalId)}"><span class="tx-ic goal">${ic.goal}</span>
+    <span class="tx-main"><b>${save ? 'حجز لـ' : 'شراء '}«${esc(name)}»</b><small>${save ? Wallet.entryFrom(l.entry) : 'من المبلغ المحجوز'} · ليس من مصروف اليوم</small></span>
+    <span class="tx-amt"><span class="num">${fm(Math.abs(l.amount))}</span></span></button>`;
+}
 function txRow(t, showDate) {
   return `<button class="tx" data-tx="${esc(t.id)}"><span class="tx-ic expense">−</span>
     <span class="tx-main"><b>${t.note ? esc(t.note) : 'مصروف'}</b><small>${showDate ? fmtDM(t.date) : dayName(t.date)}</small></span>
@@ -2678,14 +2949,15 @@ function sortedTx() {
   return App.state.transactions.slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created || 0) - (a.created || 0));
 }
 function renderTx() {
-  const all = sortedTx();
+  const goals = M.ledger(S, 'spend').filter(l => (l.type === 'goalSave' && l.date <= today) || l.type === 'goalPay').map(l => ({ date: l.date, created: l.created, row: l }));
+  const all = sortedTx().concat(goals).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created || 0) - (a.created || 0));
   const list = all.slice(0, App.txLimit);
   $('#moreTx').hidden = all.length <= App.txLimit;
   if (!list.length) { $('#txList').innerHTML = '<div class="empty">لا توجد مصروفات بعد. اضغط زر + لإضافة أول مصروف.</div>'; return; }
   let html = '', cur = null;
   list.forEach(t => {
     if (t.date !== cur) { if (cur) html += '</div>'; cur = t.date; html += `<div class="tx-group"><h3>${dayName(t.date)} ${fmtDM(t.date)}</h3>`; }
-    html += txRow(t, false);
+    html += t.row ? goalRow(t.row) : txRow(t, false);
   });
   $('#txList').innerHTML = html + '</div>';
 }
@@ -2797,6 +3069,7 @@ function renderDaySheet() {
     <div class="sheet-b"><div class="box">
       <div class="kvr"><span>الضخ الأساسي</span><b>${money(d.base)}</b></div>
       ${deds || '<div class="kvr"><span>الخصم</span><b>0</b></div>'}
+      ${(d.goals || []).map(g => `<div class="kvr"><span>${g.planned ? 'قسط متوقع لـ' : 'لـ'}«${esc(g.name)}»</span><b><span class="num">−${fm(g.amount)}</span> ر.س</b></div>`).join('')}
       <div class="kvr"><span>المتاح الفعلي</span><b>${money(d.available)}</b></div>
       <div class="kvr"><span>المصروف</span><b>${money(d.spent)}</b></div>
       <div class="kvr"><span>${d.diff < 0 ? 'العجز' : 'الفائض'}</span><b class="${d.diff < 0 ? 'bad' : d.diff > 0 ? 'good' : ''}"><span class="num">${fmtNum(d.diff, 's')}</span> ر.س</b></div>
@@ -3646,6 +3919,8 @@ function rowText(l, w) {
     case 'income': return m.opening ? ['رصيد بداية', m.note] : ['دخل · ' + M.SOURCES[m.source], m.note];
     case 'withdraw': return ['سحب', m.note];
     case 'adjust': return ['تسوية رصيد', m.note];
+    case 'goalSave': return [`حجز لـ«${l.goal.name}»`, `${entryFrom(l.entry)} · باقٍ في الرصيد`];
+    case 'goalPay': return [m.note || 'شراء هدف', 'لا يُحسب مصروفًا يوميًا'];
     case 'commitPay': return [m.note || 'سداد التزام', 'لا يُحسب مصروفًا يوميًا'];
     case 'transfer': return [`تحويل ${m.to === w ? 'من' : 'إلى'} ${WNAME[other(w)]}`, [l.pending ? 'معلّق' : '', m.fromSurplus ? 'من رصيد الفائض' : '', m.note].filter(Boolean).join(' · ')];
     case 'expense': return [l.tx.note || 'مصروف', l.tx.note ? 'مصروف' : ''];
@@ -3660,9 +3935,9 @@ function ledgerHtml(w) {
   for (const l of rows) {
     if (l.date !== day) { day = l.date; h += `<h3 class="lday"><bdi>${Commit.dateG(day, true)}</bdi></h3>`; }
     const [a, b] = rowText(l, w), off = l.pending || l.ignored || l.date > today;
-    const sub = [b, l.ignored ? 'قبل الرصيد الافتتاحي، لا تُخصم' : l.date > today ? 'تاريخ قادم، لم تُخصم بعد' : ''].filter(Boolean).join(' · ');
-    h += `<button class="lrow${off ? ' off' : ''}" data-act="m-row" data-t="${l.type}" data-id="${esc(l.type === 'payment' ? l.item.id : l.id)}"><span class="t"><b>${esc(a)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
-      <span class="${l.amount > 0 ? 'amt-in' : l.amount < 0 ? 'amt-out' : ''}">${signed(l.amount)}</span></button>`;
+    const sub = [b, l.held ? '' : l.ignored ? 'قبل الرصيد الافتتاحي، لا تُخصم' : l.date > today ? 'تاريخ قادم، لم تُخصم بعد' : ''].filter(Boolean).join(' · ');
+    h += `<button class="lrow${off ? ' off' : ''}" data-act="m-row" data-t="${l.type}" data-id="${esc(l.type === 'payment' ? l.item.id : l.held ? l.goal.id : l.type === 'goalPay' ? l.move.goalId : l.id)}"><span class="t"><b>${esc(a)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+      ${l.held ? `<span class="held">${l.date > today ? 'مجدول' : 'محجوز'} <bdi class="money" dir="ltr">${fmt(l.amount / 100)}</bdi></span>` : `<span class="${l.amount > 0 ? 'amt-in' : l.amount < 0 ? 'amt-out' : ''}">${signed(l.amount)}</span>`}</button>`;
   }
   return `<div class="ledger">${h}</div>${all.length > rows.length ? `<button class="more" data-act="m-more" data-w="${w}">عرض المزيد (${all.length - rows.length})</button>` : ''}`;
 }
@@ -3671,23 +3946,25 @@ function ledgerHtml(w) {
 function needAlert(n) {
   if (n.level === 'ok') return '';
   const until = dShort(n.period.end), miss = n.need - n.balance;
-  const txt = n.balance < 0 ? 'رصيد محفظة المصاريف بالسالب. سجّل دخلًا أو طابق الرصيد مع البنك.'
-    : n.level === 'bad' ? `رصيد محفظة المصاريف لا يكفي 7 أيام. يغطي ${n.daysCovered ? Flow.daysWord(n.daysCovered) : 'أقل من يوم'} فقط.`
-    : `رصيد محفظة المصاريف ينقص ${cTxt(miss)} حتى ${until}.`;
+  const held = M.reserved(S, today), what = held ? 'الرصيد غير المحجوز في محفظة المصاريف' : 'رصيد محفظة المصاريف';
+  const txt = n.balance < 0 ? held && n.balance + held >= 0 ? 'المحجوز للأهداف أكبر من رصيد المحفظة. سجّل دخلًا أو أرجع جزءًا من المحجوز.' : 'رصيد محفظة المصاريف بالسالب. سجّل دخلًا أو طابق الرصيد مع البنك.'
+    : n.level === 'bad' ? `${what} لا يكفي 7 أيام. يغطي ${n.daysCovered ? Flow.daysWord(n.daysCovered) : 'أقل من يوم'} فقط.`
+    : `${what} ينقص ${cTxt(miss)} حتى ${until}.`;
   return `<div class="callout ${n.level}" role="status">${ICON.alert}<span>${txt}</span></div>`;
 }
 
 /* ---------------- spending wallet page ---------------- */
 function renderSpend() {
   const x = M.wallets(S, today), n = M.spendNeed(S, today), r = Flow.App.res, plan = r.reserve - r.outstanding;
-  const max = M.maxSurplusTransfer(S, today, r), held = x.spend - x.spendFree, incoming = M.pendingIn(S, 'spend');
-  const pct = n.need > 0 ? Math.max(0, Math.min(100, x.spend / n.need * 100)) : 100;
+  const max = M.maxSurplusTransfer(S, today, r), held = M.pendingOut(S, 'spend'), incoming = M.pendingIn(S, 'spend');
+  const pct = n.need > 0 ? Math.max(0, Math.min(100, n.balance / n.need * 100)) : 100;
   $('#v-spend-wallet').innerHTML = `
     <div class="card hero">
       <div class="lbl">رصيد محفظة المصاريف</div>
       <div class="big${x.spend < 0 ? ' bad' : ''}">${cTw('sw-bal', x.spend)}</div>
       <div class="bar ${n.level}" aria-hidden="true"><i style="width:${pct}%"></i></div>
-      <div class="subnote">حاجة المصاريف حتى ${dShort(n.period.end)}: <b>${cTxt(n.need)}</b> (${Flow.daysWord(n.daysLeft)} مع اليوم)${n.daysCovered != null && x.spend > 0 ? ` · الرصيد يغطي ${n.daysCovered ? Flow.daysWord(n.daysCovered) : 'أقل من يوم'}` : ''}</div>
+      <div class="subnote">حاجة المصاريف حتى ${dShort(n.period.end)}: <b>${cTxt(n.need)}</b> (${Flow.daysWord(n.daysLeft)} مع اليوم)${n.daysCovered != null && n.balance > 0 ? ` · ${x.reserved ? 'غير المحجوز' : 'الرصيد'} يغطي ${n.daysCovered ? Flow.daysWord(n.daysCovered) : 'أقل من يوم'}` : ''}</div>
+      ${x.reserved > 0 ? `<div class="subnote">منه <b>${cTxt(x.reserved)}</b> محجوز للأهداف، والباقي للأيام ${cTxt(n.balance)}.</div>` : ''}
       ${held > 0 ? `<div class="subnote">منه ${cTxt(held)} محجوز لتحويل لم تنفّذه بعد.</div>` : ''}
       ${incoming > 0 ? `<div class="subnote">وينتظر وصول ${cTxt(incoming)} من محفظة الالتزامات.</div>` : ''}
     </div>
@@ -3698,6 +3975,7 @@ function renderSpend() {
         <button class="btn small" data-act="m-surplus"${max > 0 ? '' : ' disabled'}>استفد من الفائض</button></div>
       <p class="hint">رصيد المحفظة مال موجود في حسابك البنكي. أما الفائض أو العجز فيقيس التزامك بالضخ اليومي (${cTxt(n.injection)})، وليس مالًا إضافيًا فوق الرصيد.</p>
     </div>
+    ${goalsHtml()}
     ${pendingHtml()}
     <div class="section-h"><h2>سجل الحركات</h2></div>
     ${ledgerHtml('spend')}`;
@@ -3775,8 +4053,9 @@ function openMove(id) {
   const tr = m.kind === 'transfer', pend = tr && m.status === 'pending';
   const title = tr ? `تحويل إلى ${WNAME[m.to]}` : rowText({ type: m.kind, move: m }, m.wallet)[0];
   let source = m.source;
-  const orphan = m.kind === 'commitPay';
-  const f = form(esc(title), `${tr ? `<p class="hint">حركة واحدة تظهر في سجل المحفظتين، والتعديل أو الحذف يشملهما معًا.</p>` : orphan ? '<p class="hint">الالتزام المرتبط حُذف. يمكنك حذف الحركة فقط.</p>' : ''}
+  if (m.kind === 'goalPay' && goalOf(m.goalId)) return openGoalSheet(m.goalId);
+  const orphan = m.kind === 'commitPay' || m.kind === 'goalPay';
+  const f = form(esc(title), `${tr ? `<p class="hint">حركة واحدة تظهر في سجل المحفظتين، والتعديل أو الحذف يشملهما معًا.</p>` : orphan ? '<p class="hint">السجل المرتبط حُذف. يمكنك حذف الحركة فقط.</p>' : ''}
     ${amountField('m-amt', m.kind === 'adjust' ? 'الفرق (موجب أو سالب)' : 'المبلغ (ر.س)', M.toR(m.amount), orphan ? ' disabled' : '')}
     ${m.kind === 'income' && !m.opening ? `<div class="field"><span class="flabel">المصدر</span>${seg('src', Object.entries(M.SOURCES), source, 'مصدر الدخل')}</div>` : ''}
     ${pend ? '' : dateField('m-date', m.date)}${noteField('m-note', m.note)}`, 'حفظ', '<button type="button" class="btn danger" id="m-del">حذف</button>');
@@ -3784,7 +4063,8 @@ function openMove(id) {
   $('#m-del', f).onclick = async () => {
     const link = S.money.moves.find(x => x.incomeId === id);
     const extra = tr ? 'يُحذف من سجل المحفظتين معًا.' : link ? (link.status === 'pending' ? 'ويُحذف معه التحويل المعلّق المرتبط به.' : 'التحويل المؤكد المرتبط به يبقى، فاحذفه وحده إن لزم.') : '';
-    if (!(await confirmBox({ title: 'حذف الحركة', ok: 'حذف', danger: true, body: `<p style="margin:0">يُصحَّح الرصيد فورًا. ${extra}</p>` }))) return;
+    const linked = S.goals.some(g => g.status === 'open' && g.entries.some(x => x.moveId === id));
+    if (!(await confirmBox({ title: 'حذف الحركة', ok: 'حذف', danger: true, body: `<p style="margin:0">يُصحَّح الرصيد فورًا. ${extra}${linked ? ' ويُحذف معه ما خصصته منه لأهداف الشراء.' : ''}</p>` }))) return;
     if (attempt(() => M.deleteMove(S, id, today)).ok) finish('حُذفت الحركة');
   };
   f.onsubmit = e => {
@@ -3830,7 +4110,8 @@ function effectHtml(e) {
   return p.join(' · ') + (un ? `<br>لن يُغطى: ${un}` : '');
 }
 function openIncome(w) {
-  const d = { wallet: w, source: 'salary', date: today, amount: NaN, note: '', dist: 'month', extraTo: null, pri: null, c: 0, s: 0 };
+  const d = { wallet: w, source: 'salary', date: today, amount: NaN, note: '', dist: 'month', extraTo: null, pri: null, c: 0, s: 0, goals: {} };
+  const wants = S.goals.filter(g => g.status === 'open' && M.goalLeft(g) > 0), goalSum = () => wants.reduce((t, g) => t + (d.goals[g.id] || 0), 0);
   step1();
   function step1() {
     const f = form('تسجيل دخل', `
@@ -3862,6 +4143,7 @@ function openIncome(w) {
       <div class="row2f">${amountField('m-c', 'للالتزامات (ر.س)')}${amountField('m-s', 'للمصاريف (ر.س)')}</div>
       <div class="sumline"><span>الزائد: <b id="m-x"></b></span><span class="muted">المجموع ${cTxt(d.amount)}</span></div>
       <div class="field" id="m-xw"><span class="flabel">أين يبقى الزائد؟</span>${seg('xto', [['spend', 'المصاريف'], ['commit', 'الالتزامات']], d.extraTo, 'مكان الزائد')}</div>
+      ${wants.length ? `<div class="field"><span class="flabel">خصص منه لأهداف الشراء (اختياري، من نصيب المصاريف)</span>${wants.map((g, i) => amountField('m-g' + i, `${esc(g.name)} · باقي ${cTxt(M.goalLeft(g))}`, d.goals[g.id] ? M.toR(d.goals[g.id]) : '', ` data-goal="${esc(g.id)}"`)).join('')}</div>` : ''}
       <div class="effect" id="m-eff" aria-live="polite"></div>
       ${distField('m-dist', d.dist)}`, 'التالي: المراجعة', '<button type="button" class="btn ghost" id="m-back">رجوع</button>');
     const ci = $('#m-c', f), si = $('#m-s', f);
@@ -3870,7 +4152,7 @@ function openIncome(w) {
       const x = d.amount - d.c - d.s;
       $('#m-x', f).textContent = cTxt(x); $('#m-xw', f).hidden = !x;
       const [c, s] = shares();
-      $('#m-eff', f).innerHTML = effectHtml(M.splitEffect(S, today, c, s, d.pri));
+      $('#m-eff', f).innerHTML = effectHtml(M.splitEffect(S, today, c, Math.max(0, s - goalSum()), d.pri));
       $$('[name=pri]', f).forEach(r => { r.checked = r.value === d.pri; r.closest('.popt').classList.toggle('on', r.checked); });
     };
     const typed = (el, key, oth, othEl) => {
@@ -3885,11 +4167,18 @@ function openIncome(w) {
     ci.oninput = () => typed(ci, 'c', 's', si); si.oninput = () => typed(si, 's', 'c', ci);
     $$('[name=pri]', f).forEach(r => r.onchange = () => { d.pri = r.value; if (d.pri !== 'manual') { d.c = plan.options[d.pri].commit; d.s = plan.options[d.pri].spend; } upd(true); if (d.pri === 'manual') ci.focus(); });
     bindSeg(f, 'xto', v => { d.extraTo = v; upd(false); });
+    $$('[data-goal]', f).forEach(el => el.oninput = () => { const v = el.value.trim() === '' ? 0 : parseC(el.value, { allowZero: true }); d.goals[el.dataset.goal] = v; showErr(isNaN(v) ? 'أدخل مبلغًا صحيحًا' : ''); if (!isNaN(v)) upd(false); });
     $('#m-back', f).onclick = step1;
     upd(true);
     f.onsubmit = e => {
       e.preventDefault();
       if (isNaN(parseC(ci.value || '0', { allowZero: true })) || isNaN(parseC(si.value || '0', { allowZero: true }))) return showErr('أدخل مبلغًا صحيحًا');
+      for (const g of wants) {
+        const v = d.goals[g.id] || 0;
+        if (Number.isNaN(d.goals[g.id])) return showErr('أدخل مبلغًا صحيحًا');
+        if (v > M.goalLeft(g)) return showErr(`الباقي لـ«${g.name}» ${cTxt(M.goalLeft(g))} فقط`);
+      }
+      if (goalSum() > shares()[1]) return showErr(`نصيب الأهداف أكبر من نصيب المصاريف (${cTxt(shares()[1])})`);
       d.dist = $('#m-dist', f).value; step3(plan);
     };
   }
@@ -3901,14 +4190,14 @@ function openIncome(w) {
     const [c, s] = shares(), move = d.wallet === 'spend' ? c : s;
     const f = form('مراجعة قبل الحفظ', `
       <ul class="plan-list big"><li><span>دخل · ${M.SOURCES[d.source]} · <bdi>${Commit.dateG(d.date, true)}</bdi></span><b>${cTxt(d.amount)}</b></li>
-        <li><span>نزل في ${WNAME[d.wallet]}</span><b></b></li><li><span>نصيب الالتزامات</span><b>${cTxt(c)}</b></li><li><span>نصيب المصاريف</span><b>${cTxt(s)}</b></li></ul>
-      <div class="effect">${effectHtml(M.splitEffect(S, today, c, s, d.pri))}</div>
+        <li><span>نزل في ${WNAME[d.wallet]}</span><b></b></li><li><span>نصيب الالتزامات</span><b>${cTxt(c)}</b></li><li><span>نصيب المصاريف</span><b>${cTxt(s)}</b></li>${wants.filter(g => d.goals[g.id]).map(g => `<li><span>منه محجوز لـ«${esc(g.name)}»</span><b>${cTxt(d.goals[g.id])}</b></li>`).join('')}</ul>
+      <div class="effect">${effectHtml(M.splitEffect(S, today, c, s - goalSum(), d.pri))}</div>
       ${move > 0 ? `<div class="callout info">${ICON.swap}<span>حوّل في البنك <b>${cTxt(move)}</b> إلى حساب ${other(d.wallet) === 'commit' ? 'الالتزامات' : 'المصاريف'}. يُسجَّل معلّقًا، ولا يتغيّر الرصيدان حتى تؤكد «تم التحويل».</span></div>` : '<div class="callout ok">لا حاجة لتحويل بنكي.</div>'}`,
     'تأكيد وحفظ', '<button type="button" class="btn ghost" id="m-back">رجوع</button>');
     $('#m-back', f).onclick = () => step2(plan);
     f.onsubmit = async e => {
       e.preventDefault();
-      const r = attempt(() => M.recordIncome(S, { amount: d.amount, wallet: d.wallet, commit: c, spend: s, date: d.date, source: d.source, note: d.note, dist: d.dist, priority: d.pri }, today));
+      const r = attempt(() => M.recordIncome(S, { amount: d.amount, wallet: d.wallet, commit: c, spend: s, date: d.date, source: d.source, note: d.note, dist: d.dist, priority: d.pri, goals: wants.map(g => ({ id: g.id, amount: d.goals[g.id] || 0 })) }, today));
       if (!r.ok) return;
       finish('سُجّل الدخل ✓');
       const t = r.value.transfer;
@@ -3916,6 +4205,193 @@ function openIncome(w) {
         try { M.confirmTransfer(S, t.id, today); save(); render(); toast('تم التحويل ✓'); } catch (e2) { Commit.refresh(); oops(e2); }
       }
     };
+  }
+}
+
+/* ---------------- purchase goals ---------------- */
+const FROM = { surplus: 'من الفائض', income: 'من مال المحفظة' };
+const goalOf = id => S.goals.find(g => g.id === id);
+const entryFrom = e => (e.auto ? 'قسط يومي' : e.from === 'income' && e.moveId ? 'من الدخل' : e.from === 'day' ? `من متاح ${dShort(e.date)}` : FROM[e.from]);
+const sheetIn = html => { const d = $('#dlg-money'); d.innerHTML = `<div class="sheet">${html}</div>`; openDialog(d); return d.firstElementChild; };
+const keepOpen = (id, msg) => { save(); render(); openGoalSheet(id); toast(msg); };
+const minDaily = () => { const s = S.flow.settings, inj = M.toC(s.dailyInjection); return s.minDaily.enabled ? Math.min(inj, M.toC(s.minDaily.value)) : 0; };
+const overDaily = t => `مجموع الأقساط اليومية ${cTxt(t)}، أكثر من حد التنبيه ${cTxt(S.settings.goalAlert)}.`;
+
+/** One line: where the goal stands and when it completes. */
+function goalStatus(g, eta) {
+  const left = M.goalLeft(g), saved = M.goalSaved(g, today), m = g.method;
+  if (saved >= g.target) return '<span class="good">اكتمل المبلغ ✓ اشترِه متى شئت</span>';
+  const p = [];
+  if (!left) p.push(`يكتمل ${dShort(eta)}`);
+  else if (m && m.paused) p.push('القسط اليومي موقوف مؤقتًا');
+  else if (m) p.push(`قسط ${cTxt(m.amount)} يوميًا`, eta ? `يكتمل ${dShort(eta)}` : '<span class="warnc">القسط لا يتسع فوق الحد الأدنى لليوم، فخفّضه</span>');
+  else p.push('تضيف المبالغ بنفسك');
+  if (m && !m.paused && left && m.skip && m.skip.date === today) p.push(`<span class="warnc">تأجّل قسط اليوم: ${m.skip.why === 'cash' ? 'الرصيد غير المحجوز لا يكفي' : 'المتاح سينزل عن الحد الأدنى'}</span>`);
+  return p.join(' · ');
+}
+function goalCard(g, eta) {
+  const saved = M.goalSaved(g, today), full = saved >= g.target;
+  return `<div class="card goal"><button class="gopen" data-act="m-goal" data-id="${esc(g.id)}">
+      <span class="gh"><b>${esc(g.name)}</b><span><b>${cMoney(saved)}</b> <small>من ${cTxt(g.target)}</small></span></span>
+      <span class="bar${full ? ' ok' : ''}" aria-hidden="true"><i style="width:${Math.min(100, saved / g.target * 100)}%"></i></span>
+      <span class="subnote">${goalStatus(g, eta)}</span></button>
+    <div class="gacts">${full ? '' : `<button class="btn small" data-act="m-gfund" data-id="${esc(g.id)}">أضف مبلغًا</button>`}<button class="btn small${full ? ' primary' : ''}" data-act="m-gbuy" data-id="${esc(g.id)}">اشتريته</button></div></div>`;
+}
+function goalsHtml() {
+  const open = S.goals.filter(g => g.status === 'open'), closed = S.goals.filter(g => g.status !== 'open').reverse();
+  const { eta } = M.goalForecast(S, today), t = M.dailyTotal(S);
+  return `<div class="section-h"><h2>أهداف الشراء</h2><button class="link" data-act="m-gnew">+ هدف جديد</button></div>
+    ${t > S.settings.goalAlert ? `<div class="callout warn">${ICON.alert}<span>${overDaily(t)}</span></div>` : ''}
+    ${open.map(g => goalCard(g, eta[g.id])).join('') || '<div class="empty">تجمع لشيء كبير؟ أنشئ له هدفًا، واشترِه بعد اكتمال المبلغ دون أن يُحسب على يومك.</div>'}
+    ${closed.length ? `<details class="gdone"><summary>أهداف سابقة (${closed.length})</summary>${closed.map(g => `<button class="lrow" data-act="m-goal" data-id="${esc(g.id)}"><span class="t"><b>${esc(g.name)}</b><small>${g.status === 'bought' ? `اشتريته ${dShort(g.bought.date)}` : 'ملغى'}</small></span><span>${g.status === 'bought' ? cMoney(g.bought.price) : ''}</span></button>`).join('')}</details>` : ''}`;
+}
+
+/** The goal's own page: progress, daily instalment, and every amount with its date and source. */
+function openGoalSheet(id) {
+  const g = goalOf(id); if (!g) return;
+  const open = g.status === 'open', saved = M.goalSaved(g, today), m = g.method, eta = open ? M.goalForecast(S, today).eta[id] : null, q = esc(id);
+  const rows = g.entries.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created)).map(e => `<div class="lrow${e.date > today ? ' off' : ''}"><span class="t"><b>${entryFrom(e)}</b><small>${e.date > today ? 'مجدول ليوم ' : ''}<bdi>${Commit.dateG(e.date, true)}</bdi></small></span>
+      <span class="amt-in">${signed(e.amount)}</span>${open ? `<button class="icon-btn" data-act="m-gdel" data-id="${q}" data-e="${esc(e.id)}" aria-label="حذف المبلغ">${ICON.trash}</button>` : ''}</div>`).join('');
+  const total = g.entries.reduce((t, e) => t + e.amount, 0);
+  sheetIn(`<div class="sheet-h"><h3>${esc(g.name)}</h3>${closeX}</div><div class="sheet-b">
+    ${g.note ? `<p class="hint">${esc(g.note)}</p>` : ''}
+    ${open ? `<div class="kv"><div><div class="lbl">جمعت</div><div class="v">${cMoney(saved)}</div></div><div><div class="lbl">الباقي من ${cTxt(g.target)}</div><div class="v">${cMoney(Math.max(0, g.target - saved))}</div></div></div>
+      <div class="bar${saved >= g.target ? ' ok' : ''}" aria-hidden="true"><i style="width:${Math.min(100, saved / g.target * 100)}%"></i></div><p class="subnote">${goalStatus(g, eta)}</p>
+      <div class="btn-row">${M.goalLeft(g) ? `<button class="btn small" data-act="m-gplan" data-id="${q}">${m ? 'تعديل القسط' : 'قسط يومي'}</button>` : ''}${m && M.goalLeft(g) ? `<button class="btn small" data-act="m-gpause" data-id="${q}">${m.paused ? 'استئناف' : 'إيقاف مؤقت'}</button>` : ''}<button class="btn small" data-act="m-gedit" data-id="${q}">تعديل الهدف</button></div>`
+    : g.status === 'bought' ? `<div class="callout ok">اشتريته ${dShort(g.bought.date)} بـ${cTxt(g.bought.price)}. خُصم من المحفظة ولم يُحسب على أي يوم مرة أخرى.</div>` : '<div class="callout info">هدف ملغى. رجعت مبالغه إلى مصادرها.</div>'}
+    <div class="subhead"><h3>سجل المبالغ</h3><span class="muted">${cTxt(total)}</span></div>
+    ${rows || '<div class="empty">لا مبالغ بعد</div>'}</div>
+    <div class="sheet-f">${open ? `<button class="btn primary" data-act="m-gbuy" data-id="${q}">اشتريته</button>${M.goalLeft(g) ? `<button class="btn" data-act="m-gfund" data-id="${q}">أضف مبلغًا</button>` : ''}<button class="btn danger" data-act="m-gcancel" data-id="${q}">ألغِ الهدف</button>`
+    : g.status === 'bought' ? `<button class="btn danger" data-act="m-gundo" data-id="${q}">تراجع عن الشراء</button>` : `<button class="btn danger" data-act="m-grm" data-id="${q}">حذف من السجل</button>`}</div>`);
+}
+
+function openGoalForm(id) {
+  const g = id && goalOf(id);
+  const f = form(g ? 'تعديل الهدف' : 'هدف شراء جديد', `<div class="field"><label for="m-name">ماذا تريد أن تشتري؟</label><input id="m-name" maxlength="60" autocomplete="off" placeholder="مثل: لبس وحذاء" value="${g ? esc(g.name) : ''}"></div>
+    ${amountField('m-amt', 'المبلغ المطلوب (ر.س)', g ? M.toR(g.target) : '')}${noteField('m-note', g ? g.note : '')}`, g ? 'حفظ' : 'التالي: طريقة الجمع');
+  if (!g) $('#m-name', f).focus();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const o = { name: $('#m-name', f).value, target: parseC($('#m-amt', f).value), note: $('#m-note', f).value };
+    if (!o.name.trim()) return showErr('اكتب اسم الشيء الذي تريد شراءه');
+    if (isNaN(o.target)) return showErr('أدخل مبلغًا أكبر من صفر');
+    const r = attempt(() => (g ? M.updateGoal(S, id, o) : M.addGoal(S, o, today)));
+    if (!r.ok) return;
+    if (g) return keepOpen(id, 'حُفظ التعديل');
+    finish('أُنشئ الهدف');
+    pickMethod(r.value.id);
+  };
+}
+async function pickMethod(id) {
+  const v = await choose({ title: 'كيف تجمع المبلغ؟', body: '<p style="margin:0">يمكنك الجمع بين أكثر من طريقة وتغييرها في أي وقت.</p>', buttons: [
+    { label: 'قسط يومي منتظم', value: 'plan', cls: 'primary' }, { label: 'من الفائض', value: 'surplus' }, { label: 'من يوم أختاره', value: 'day' }, { label: 'من مال المحفظة', value: 'income' }, { label: 'لاحقًا', cls: 'ghost' }] });
+  if (v === 'plan') openPlanForm(id); else if (v) openFund(id, v);
+}
+
+function openPlanForm(id) {
+  const g = goalOf(id); if (!g) return;
+  const left = M.goalLeft(g), inj = M.toC(S.flow.settings.dailyInjection), top = Math.max(0, inj - minDaily()), m = g.method;
+  const f = form('قسط يومي', `<p class="hint">يُؤخذ من متاح كل يوم ويُسجَّل باسم «${esc(g.name)}». الباقي للهدف ${cTxt(left)}.</p>
+    <div class="row2f">${amountField('m-amt', 'كل يوم (ر.س)', m ? M.toR(m.amount) : '')}${amountField('m-days', 'أو خلال (يوم)')}</div>
+    <div class="field"><label for="m-date">يبدأ من</label><input id="m-date" type="date" dir="ltr" min="${today}" value="${m && m.next > today ? m.next : today}"></div>
+    <div class="effect" id="m-eff" aria-live="polite"></div><div class="callout warn" id="m-warn" hidden></div>`, 'اعتمد القسط', m ? '<button type="button" class="btn danger" id="m-stop">أوقف الأقساط</button>' : '');
+  const amt = $('#m-amt', f), days = $('#m-days', f);
+  const upd = () => {
+    const a = parseC(amt.value), d = $('#m-date', f).value, eff = $('#m-eff', f), warn = $('#m-warn', f);
+    showErr(''); warn.hidden = true;
+    if (isNaN(a) || !M.D.valid(d) || d < today) { eff.textContent = 'اكتب المبلغ اليومي أو عدد الأيام.'; return; }
+    if (a > top) { eff.innerHTML = `<span class="bad">أعلى قسط ممكن ${cTxt(top)}، حتى لا ينزل متاح اليوم عن الحد الأدنى ${cTxt(minDaily())}.</span>`; return; }
+    const t = JSON.parse(JSON.stringify(S)); let eta = null, first = null;          // try it on a copy
+    try { M.setGoalMethod(t, id, { amount: a, next: d }, today); M.runGoals(t, today); const fc = M.goalForecast(t, today); eta = fc.eta[id];
+      first = t.goals.find(x => x.id === id).entries.filter(x => x.auto && x.date >= d).map(x => x.date).concat(Object.keys(fc.byDay).filter(k => fc.byDay[k].some(x => x.id === id))).sort()[0]; } catch (e) { /* shown on save */ }
+    const total = M.dailyTotal(t) || a;
+    eff.innerHTML = `المتاح اليومي يصير <b>${cTxt(Math.max(0, inj - total))}</b> بدل ${cTxt(inj)}. ${eta ? `${first > d ? `<span class="warnc">أول قسط ${dShort(first)}، لأن متاح الأيام قبله لا يكفي.</span> ` : ''}يكتمل المبلغ <b>${dShort(eta)}</b>.` : '<span class="bad">لا يتسع اليوم لهذا القسط مع بقية الأهداف.</span>'}<br><span class="muted">إذا كان متاح اليوم لا يكفي، يتأجل قسطه ولا يسبب عجزًا.</span>`;
+    if (total > S.settings.goalAlert) { warn.hidden = false; warn.textContent = overDaily(total); }
+  };
+  const daysFrom = () => { const a = parseC(amt.value); days.value = isNaN(a) ? '' : Math.ceil(left / a); };
+  amt.oninput = () => { daysFrom(); upd(); };
+  days.oninput = () => { const n = Math.floor(parseAmount(days.value)); amt.value = n > 0 ? M.toR(Math.ceil(left / n)) : ''; upd(); };
+  $('#m-date', f).onchange = upd;
+  daysFrom(); upd(); if (!m) amt.focus();
+  if (m) $('#m-stop', f).onclick = () => { if (attempt(() => M.setGoalMethod(S, id, null, today)).ok) keepOpen(id, 'أُوقفت الأقساط، والمبلغ المجموع باقٍ'); };
+  f.onsubmit = e => {
+    e.preventDefault();
+    const a = parseC(amt.value);
+    if (isNaN(a)) return showErr('أدخل مبلغًا أكبر من صفر');
+    if (a > top) return showErr(`أعلى قسط ممكن ${cTxt(top)}`);
+    if (attempt(() => M.setGoalMethod(S, id, { amount: a, next: $('#m-date', f).value }, today)).ok) keepOpen(id, 'اعتُمد القسط اليومي ✓');
+  };
+}
+
+function openFund(id, from = 'day') {
+  const g = goalOf(id); if (!g) return;
+  const left = M.goalLeft(g), wal = M.wallets(S, today).spendFree;
+  const f = form(`أضف إلى «${esc(g.name)}»`, `<div class="field"><span class="flabel">من أين؟</span>${seg('from', [['day', 'من يوم'], ['surplus', 'الفائض'], ['income', 'مال المحفظة']], from, 'مصدر المبلغ')}</div>
+    <div class="field" id="m-datew"><label for="m-date">اليوم الذي يُخصم منه</label><input id="m-date" type="date" dir="ltr" min="${today}" value="${today}"></div>
+    ${amountField('m-amt', 'المبلغ (ر.س)')}<button type="button" class="btn-s" id="m-all"></button><p class="hint mt8" id="m-hint"></p>`, 'أضف للهدف');
+  const date = () => $('#m-date', f).value;
+  const max = () => {
+    if (from === 'surplus') return Math.min(left, M.maxSurplusTransfer(S, today));
+    if (from === 'income') return Math.max(0, Math.min(left, wal));
+    if (!M.D.valid(date()) || date() < today) return 0;
+    const r = M.dayRoom(S, date(), today); return Math.max(0, Math.min(left, date() === today ? Math.min(r, wal) : r));
+  };
+  const upd = () => {
+    $('#m-datew', f).hidden = from !== 'day';
+    $('#m-all', f).textContent = `كل الممكن (${cTxt(max())})`; $('#m-all', f).disabled = !max();
+    const a = parseC($('#m-amt', f).value) || 0, need = M.spendNeed(S, today);
+    $('#m-hint', f).innerHTML = from === 'day' ? `ينقص متاح هذا اليوم فقط${date() > today ? '، ويُسجَّل مجدولًا حتى يأتي' : ''}.` : from === 'surplus' ? 'ينقص رصيد الفائض بالمقدار نفسه، ومتاح الأيام لا يتغير.'
+      : `لا يغيّر متاح الأيام ولا الفائض. يبقى للأيام ${cTxt(need.balance - a)}، وحاجتها حتى ${dShort(need.period.end)} ${cTxt(need.need)}${need.balance - a < need.need ? ' <span class="warnc">(لا يكفيها)</span>' : ''}.`;
+  };
+  bindSeg(f, 'from', v => { from = v; showErr(''); upd(); });
+  $('#m-date', f).onchange = $('#m-amt', f).oninput = () => { showErr(''); upd(); };
+  $('#m-all', f).onclick = () => { $('#m-amt', f).value = M.toR(max()); showErr(''); upd(); };
+  upd(); $('#m-amt', f).focus();
+  f.onsubmit = e => {
+    e.preventDefault();
+    const amount = parseC($('#m-amt', f).value);
+    if (isNaN(amount)) return showErr('أدخل مبلغًا أكبر من صفر');
+    const r = attempt(() => { try { return M.fundGoal(S, id, { from, amount, date: date() }, today); } catch (x) { if (x.max != null) x.message += `: ${cTxt(x.max)}`; throw x; } });
+    if (r.ok) keepOpen(id, r.value.date > today ? `جُدول ${cTxt(amount)} ليوم ${dShort(r.value.date)}` : `أُضيف ${cTxt(amount)} إلى «${goalOf(id).name}» ✓`);
+  };
+}
+
+function openBuy(id) {
+  const g = goalOf(id); if (!g) return;
+  const have = M.goalSaved(g, today), sur = M.maxSurplusTransfer(S, today); let cover = null;
+  const f = form(`اشتريت «${esc(g.name)}»`, `${amountField('m-amt', 'السعر الفعلي (ر.س)', M.toR(g.target))}<div class="effect" id="m-eff" aria-live="polite"></div>
+    <div class="field" id="m-covw"><span class="flabel">من أين يأتي الفرق؟</span>${seg('cov', [['surplus', 'الفائض'], ['income', 'مال المحفظة'], ['day', 'متاح اليوم']], null, 'مصدر الفرق')}<p class="hint mt8" id="m-hint"></p></div>`, 'سجّل الشراء');
+  const upd = () => {
+    const p = parseC($('#m-amt', f).value), diff = isNaN(p) ? 0 : p - have;
+    $('#m-covw', f).hidden = diff <= 0;
+    $('#m-eff', f).innerHTML = isNaN(p) ? 'أدخل السعر.' : `جمعت ${cTxt(have)}. ${diff > 0 ? `<span class="warnc">ينقص ${cTxt(diff)}</span>` : diff < 0 ? `<span class="good">يرجع الباقي ${cTxt(-diff)} إلى مصدره</span>` : '<span class="good">المبلغ مكتمل ✓</span>'}<br><span class="muted">يُخصم السعر من المحفظة ولا يُحسب ما جمعته على يومك.</span>`;
+    $('#m-hint', f).textContent = cover === 'surplus' ? `المتاح من الفائض ${cTxt(sur)}.` : cover === 'income' ? 'لا يغيّر متاح الأيام ولا الفائض.' : cover === 'day' ? 'يُحسب الفرق على اليوم، وما يتجاوز المتاح يتوزع مثل أي تجاوز.' : '';
+  };
+  bindSeg(f, 'cov', v => { cover = v; showErr(''); upd(); });
+  $('#m-amt', f).oninput = upd; upd();
+  f.onsubmit = e => {
+    e.preventDefault();
+    const price = parseC($('#m-amt', f).value);
+    if (isNaN(price)) return showErr('أدخل مبلغًا أكبر من صفر');
+    const r = attempt(() => M.buyGoal(S, id, { price, cover }, today));
+    if (r.ok) finish(r.value.returned ? `مبروك! رجع ${cTxt(r.value.returned)} إلى مصدره` : 'مبروك! سُجّل الشراء ✓');
+  };
+}
+
+async function goalAct(act, id, el) {
+  const g = goalOf(id); if (!g) return;
+  const run = (fn, msg, stay) => { try { fn(); } catch (e) { Commit.refresh(); return oops(e); } if (stay) keepOpen(id, msg); else finish(msg); };
+  if (act === 'm-gpause') return run(() => M.pauseGoal(S, id, !g.method.paused, today), g.method.paused ? 'استؤنف القسط اليومي' : 'أُوقف القسط مؤقتًا', true);
+  if (act === 'm-gdel') {
+    const en = g.entries.find(x => x.id === el.dataset.e); if (!en) return;
+    if (await confirmBox({ title: 'حذف المبلغ', ok: 'حذف', danger: true, body: `<p style="margin:0">يرجع ${cTxt(en.amount)} إلى مصدره (${entryFrom(en)}، ${dShort(en.date)}).</p>` })) run(() => M.removeEntry(S, id, en.id), 'رجع المبلغ إلى مصدره', true);
+  } else if (act === 'm-gcancel') {
+    const back = M.goalSaved(g, today);
+    if (await choose({ title: `إلغاء «${g.name}»`, buttons: [{ label: 'ألغِ الهدف', value: true, cls: 'danger' }, { label: 'أبقِه', cls: 'ghost' }], body: `<p style="margin:0">${back ? `يرجع ${cTxt(back)} إلى مصادره: ما أُخذ من الأيام أو الفائض يعود إلى رصيدك في الخطة، وما أُخذ من مال المحفظة يصير غير محجوز.` : 'لا توجد مبالغ محجوزة لهذا الهدف.'}</p>` })) run(() => M.cancelGoal(S, id, today), 'أُلغي الهدف ورجعت مبالغه');
+  } else if (act === 'm-gundo') {
+    if (await confirmBox({ title: 'تراجع عن الشراء', ok: 'تراجع', danger: true, body: `<p style="margin:0">يرجع السعر إلى رصيد المحفظة، ويعود الهدف مفتوحًا بمبالغه المحجوزة.</p>` })) run(() => M.deleteMove(S, g.bought.moveId, today), 'رجع الهدف مفتوحًا', true);
+  } else if (act === 'm-grm') {
+    if (await confirmBox({ title: 'حذف من السجل', ok: 'حذف', danger: true, body: '<p style="margin:0">يُحذف هذا الهدف الملغى نهائيًا. لا يتأثر أي رصيد.</p>' })) run(() => M.removeGoal(S, id), 'حُذف');
   }
 }
 
@@ -3931,17 +4407,25 @@ function handle(act, el) {
     case 'm-confirm': return confirmTransfer(id);
     case 'm-edit': return openMove(id);
     case 'm-opening': return openOpening();
+    case 'm-goal': return openGoalSheet(id);
+    case 'm-gnew': return openGoalForm();
+    case 'm-gedit': return openGoalForm(id);
+    case 'm-gplan': return openPlanForm(id);
+    case 'm-gfund': return openFund(id);
+    case 'm-gbuy': return openBuy(id);
+    case 'm-gpause': case 'm-gdel': case 'm-gcancel': case 'm-gundo': case 'm-grm': return goalAct(act, id, el);
     case 'm-more': limit[w] += 50; return render();
     case 'm-row': {
       const t = el.dataset.t;
       if (t === 'expense') return Flow.openEntry({ id });
       if (t === 'payment') return Commit.openItem(id);
       if (t === 'opening') return openOpening();
+      if (t === 'goalSave' || t === 'goalPay') return openGoalSheet(id);
       return openMove(id);
     }
   }
 }
-return { buttons, pendingHtml, pendingRow, ledgerHtml, needAlert, renderSpend, handle, PRI, seg, bindSeg, hasExpenses, amountField, dateField };
+return { entryFrom, buttons, pendingHtml, pendingRow, ledgerHtml, needAlert, renderSpend, handle, PRI, seg, bindSeg, hasExpenses, amountField, dateField };
 })();
 
 
@@ -3965,9 +4449,10 @@ function go(section, p, scrollTo) {
 /* ---------------- render ---------------- */
 function render({ keepSettings = false } = {}) {
   today = M.D.today();
-  const before = JSON.stringify(S.money.baselines);
+  const snap = () => JSON.stringify([S.money.baselines, S.goals]), before = snap();
   M.syncBaselines(S, today);
-  if (S.setup.done && JSON.stringify(S.money.baselines) !== before) save();
+  M.runGoals(S, today);                                  // instalments due since the last visit
+  if (S.setup.done && snap() !== before) save();
   applyTheme();
   Flow.recompute();
   const sum = Commit.refresh(), p = page(), sec = UI.section;
@@ -4003,7 +4488,8 @@ function renderAlerts(p) {
   if (!UI.settings && p !== 'wallet') {
     const list = M.pendingList(S);
     if (list.length) h += Wallet.pendingRow(list[0]) + (list.length > 1 ? `<button class="link" data-act="open-wallet">و${list.length - 1} غيره بانتظار التنفيذ ${ICON.chev}</button>` : '');
-    if (S.setup.done && UI.section === 'spend' && p === 'daily') h += Wallet.needAlert(M.spendNeed(S, today));
+    if (S.setup.done && UI.section === 'spend' && p === 'daily') h += Wallet.needAlert(M.spendNeed(S, today))
+      + S.goals.filter(g => g.status === 'open' && M.goalSaved(g, today) >= g.target).map(g => `<div class="callout ok">${ICON.check}<span>اكتمل مبلغ «${esc(g.name)}»</span><button class="btn small" data-act="m-gbuy" data-id="${esc(g.id)}">اشتريته</button></div>`).join('');
   }
   if (!UI.settings && !backupSnoozed && S.setup.done && M.backupDue(S, today)) h += `<div class="callout info">${ICON.save}<span>${S.backup.last ? 'مرّ شهر على آخر نسخة احتياطية.' : 'لم تحفظ نسخة احتياطية بعد.'} بياناتك على هذا الجهاز فقط.</span><button class="btn small primary" data-act="export">تصدير</button><button class="x" data-act="snooze" aria-label="لاحقًا">${ICON.close}</button></div>`;
   $('#alerts').innerHTML = h;
@@ -4039,6 +4525,8 @@ function settingsBody(tab) {
       <div id="defDays"${s.deficit.mode === 'spread' ? '' : ' hidden'}>${row('عدد الأيام', '', inp('deficit.days', 'عدد الأيام', 'int', ' data-min="1" data-max="365"'))}</div>
       ${row('الحد الأدنى لليوم', 'لا ينزل متاح أي يوم عن هذا الحد بسبب الخصم، والباقي يمتد لأيام إضافية.', swi('data-path="minDaily.enabled"', s.minDaily.enabled, 'الحد الأدنى لليوم'))}
       ${row('قيمة الحد الأدنى', '', inp('minDaily.value', 'قيمة الحد الأدنى'))}</div>
+    <div class="section-h"><h2>أهداف الشراء</h2></div><div class="set-group">
+      ${row('حد التنبيه', 'ننبهك إذا تجاوز مجموع الأقساط اليومية لكل الأهداف هذا المبلغ (ر.س)', `<input class="short" data-goalalert inputmode="decimal" dir="ltr" value="${M.toR(S.settings.goalAlert)}" aria-label="حد تنبيه أقساط الأهداف">`)}</div>
     <div class="section-h"><h2>نقطة البداية</h2></div><div class="set-group">
       ${row('تاريخ بدء الخطة اليومية', '', `<input class="mid" type="date" dir="ltr" data-path="startDate" value="${s.startDate}" aria-label="تاريخ البدء">`)}
       ${row('رصيد الفائض في تاريخ البدء', '', inp('openingReserve', 'رصيد الفائض في تاريخ البدء'))}
@@ -4253,6 +4741,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'lf-cyc') { UI.cycle = t.value; saveUi(); render(); }
   else if (t.id === 's-hijri') { S.commit.settings.showHijri = t.checked; save(); render({ keepSettings: true }); }
   else if (t.id === 'import-file') { const f = t.files[0]; t.value = ''; if (f) importAny(f); }
+  else if ('goalalert' in t.dataset) { const v = parseC(t.value, { allowZero: true }); if (isNaN(v)) { toast('قيمة غير صالحة'); t.value = M.toR(S.settings.goalAlert); } else { S.settings.goalAlert = v; save(); toast('تم الحفظ'); } }
   else if (t.dataset.path) onFlowSetting(t);
   else if (t.dataset.num) { S.commit.settings = CommitEngine.normalizeSettings(Object.assign({}, S.commit.settings, { [t.dataset.num]: t.value })); t.value = S.commit.settings[t.dataset.num]; save(); render({ keepSettings: true }); toast('تم الحفظ'); }
   else if (t.dataset.gen) { S.settings[t.dataset.gen] = t.dataset.gen === 'monthStart' ? +t.value : t.value; save(); render(); toast('تم الحفظ'); }
